@@ -50,6 +50,9 @@ button{cursor:pointer;border:0;border-radius:10px;font-weight:bold;font-family:i
 .warnbox{border:3px solid #e0b100;background:#fffaf0}
 .warnbox ul{margin:0;padding-left:22px}
 .warnbox li{font-size:17px;line-height:1.6;margin:4px 0}
+/* 出荷形態 */
+.shipbox{border:3px solid var(--green)}
+.shipbox .tab.on{background:var(--green);border-color:var(--green)}
 /* 手順ページ */
 .step-title{font-size:24px;font-weight:bold;display:flex;gap:10px;align-items:center}
 .num{background:var(--blue);color:#fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;flex-shrink:0}
@@ -90,6 +93,16 @@ button{cursor:pointer;border:0;border-radius:10px;font-weight:bold;font-family:i
 .ok{color:var(--green);font-weight:bold}.busy{color:#d07a00}
 .need{color:var(--red);font-weight:bold;text-align:center;margin:8px 0 0;min-height:1em}
 .res-sub{font-size:18px}.per{font-size:22px}.per b{font-size:44px;color:var(--blue)}
+/* パレットまとめページ */
+.pitem{display:flex;align-items:center;gap:12px;padding:12px 14px;margin:8px 0;border:2px solid #b9c7dc;border-radius:10px;background:#fff;font-size:19px;cursor:pointer}
+.pitem input{width:30px;height:30px;flex-shrink:0;accent-color:var(--blue)}
+.pitem.on{border-color:var(--blue);background:#f2f7ff}
+.regbtn{width:100%;margin-top:10px;padding:18px;font-size:20px;background:var(--blue);color:#fff}
+.regbtn:disabled{opacity:.4}
+.pal-done{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:2px solid var(--green);background:#e8f5e9;border-radius:10px;padding:10px 14px;margin:8px 0;font-size:17px}
+.pno{font-size:30px;font-weight:bold;color:var(--red);min-width:110px}
+.pal-done .reload{margin-left:auto}
+.finpal{display:inline-block;text-align:left;font-size:17px;line-height:1.7}
 /* 下部ボタン */
 .nav{display:flex;gap:14px;position:sticky;bottom:0;background:var(--bg);padding:14px 0}
 .nav button{flex:1;padding:18px;font-size:19px;color:#fff;background:var(--green)}
@@ -137,6 +150,11 @@ const LINES_CSV_URL  ="https://docs.google.com/spreadsheets/d/e/2PACX-1vS-x0hZp_
 const GAS_URL="https://script.google.com/macros/s/AKfycbzY7nZM37Rv0ZC1eQMjneANP7wcMv0h7-T8wGKfJzYZjPQIc-_Ou3JmSg0p8xiykoY9/exec";
 let members=[],lineRows=[];
 const SHORT={1:"確認",2:"ラベル",3:"ケース",4:"QR照合",5:"緩衝材"};
+// ===== 出荷形態 =====
+const SHIP_TYPES=["バラ出荷","板パレット","網カゴ"];
+let shipType="",pallets=[],palSel=new Set();
+const needsPallet=()=>shipType==="板パレット"||shipType==="網カゴ";
+const palUnit=()=>shipType==="網カゴ"?"網カゴ":"パレット";
 let orders=[],steps=[],loaded=false,scanner=null;
 let order=null,values=[],pages=[],idx=0,done=new Set();
 const $=id=>document.getElementById(id);
@@ -199,16 +217,19 @@ function show(input){
   const g={};steps.forEach(r=>(g[r["手順番号"]]??=[]).push(r));
   pages=Object.keys(g).sort((a,b)=>a-b).map(k=>({no:k,rows:choose(g[k])})).filter(p=>p.rows.length);
   lines=linesOf(n);sel={};
+  shipType="";pallets=[];palSel=new Set();
   idx=-1;done=new Set();checked=new Set();work=null;shared=null;$("top").style.display="none";render();refreshShared();
 }
 function header(){
   const prog=[`<span class="pi ${idx===-1?"active":""} ${done.has(-1)?"done":""}">0 準備</span>`]
     .concat(pages.map((p,i)=>`<span class="pi ${i===idx?"active":""} ${done.has(i)?"done":""}">${esc(p.no)} ${esc(SHORT[p.no]||p.rows[0]["手順名"])}</span>`))
+    .concat(needsPallet()?[`<span class="pi ${idx===pages.length?"active":""}">📦 ${esc(palUnit())}まとめ</span>`]:[])
     .join('<span class="arrow">›</span>');
   return `<div class="card summary">
     <span><b>出荷指示番号</b><span class="val">${esc(order._no)}</span></span>
     ${order["注文主名"]?`<span><b>注文主</b><span class="val">${esc(order["注文主名"])}</span></span>`:""}
     <span><b>数量</b><span class="val">${esc(order["受注数"]||"")}</span></span>
+    ${shipType?`<span><b>出荷形態</b><span class="val">${esc(shipType)}</span></span>`:""}
     <span><b>担当</b><span class="val">${esc(worker)}</span></span>
   </div><nav class="progress">${prog}</nav>`;
 }
@@ -280,6 +301,10 @@ function prepPage(){
   const cs=cases(order["ケース必要枚数"]);
   return header()+`
   <p class="prep-title">作業前の準備・確認</p>
+  <section class="card box shipbox">
+    <h3><span class="icon">🚚</span>出荷形態を選択</h3>
+    <div class="tabs big">${SHIP_TYPES.map(s=>`<button class="tab ${shipType===s?"on":""}" data-ship="${esc(s)}" ${work?"disabled":""}>${esc(s)}</button>`).join("")}</div>
+  </section>
   <div class="grid">
     <section class="card box casebox">
       <h3><span class="icon">📦</span>必要なケース</h3>
@@ -313,12 +338,55 @@ function stepPage(){
       <div class="explain">${esc(r["説明"])}</div>
       ${ns.length?`<div class="warn"><div class="warn-h">⚠ 注意（タップしてチェック）</div>${checkList(ns,"s"+idx+"-"+ri)}</div>`:""}
       ${im?`<img class="photo" src="${esc(im)}" data-name="${esc(im)}" alt="手順写真"><p class="hint">写真をタップして拡大</p>`:""}</div>`});
-  return h+`</section><p class="need" id="need"></p><div class="nav"><button class="back" id="prev">← 前の手順</button><button id="next">${last?"✔ 梱包完了":"完了して次へ →"}</button></div>`;
+  const nextLabel=!last?"完了して次へ →":needsPallet()?`完了して${palUnit()}まとめへ →`:"✔ 梱包完了";
+  return h+`</section><p class="need" id="need"></p><div class="nav"><button class="back" id="prev">← 前の手順</button><button id="next">${nextLabel}</button></div>`;
+}
+// ===== パレットまとめ（板パレット／網カゴのとき、最後に表示）=====
+const lineLabel=l=>l.row==="-"?"指示書全体":`${l.row}行目`;
+const palKey=()=>"palletNo:"+order._no;
+// 次のパレット番号：この端末で使った最後の番号と、記録側の番号の大きいほう＋1（指示番号ごとに1から）
+function nextPalletNo(){
+  const local=+localStorage.getItem(palKey())||0,remote=+(shared?.lastPallet)||0,cur=pallets.length?Math.max(...pallets.map(p=>p.no)):0;
+  return Math.max(local,remote,cur)+1;
+}
+function restLines(){const used=new Set(pallets.flatMap(p=>p.lines.map(l=>l.row)));return work.lines.filter(l=>!used.has(l.row))}
+function palletPage(){
+  const u=palUnit(),rest=restLines();
+  return header()+`<section class="card">
+    <div class="step-title"><span class="num">📦</span>${esc(u)}まとめ（${esc(shipType)}）</div>
+    <p class="explain">同じ${esc(u)}に載せた商品をタップして選び、「この${esc(u)}で登録」を押してください。${esc(u)}番号は指示番号ごとに1から自動で付きます。</p>
+    ${rest.length?rest.map(l=>{const on=palSel.has(l.row);
+      return `<label class="pitem ${on?"on":""}"><input type="checkbox" data-prow="${esc(l.row)}" ${on?"checked":""}><span><b>${esc(lineLabel(l))}</b>　${esc(l.qty)}台</span></label>`}).join("")
+      +`<button class="regbtn" id="preg" ${palSel.size?"":"disabled"}>この${esc(u)}で登録（${esc(u)}番号 No.${nextPalletNo()}）</button>`
+      :`<p class="ok">✔ すべての商品を${esc(u)}に登録しました</p>`}
+  </section>
+  <section class="card">
+    <h3>登録済みの${esc(u)}</h3>
+    ${pallets.length?pallets.map((p,i)=>`<div class="pal-done"><span class="pno">No.${p.no}</span><span>${p.lines.map(l=>`${esc(lineLabel(l))}×${esc(l.qty)}台`).join("、")}</span>${i===pallets.length-1?`<button class="reload" id="pundo">取消</button>`:""}</div>`).join("")
+      :`<p class="case-none">まだ登録していません</p>`}
+  </section>
+  <p class="need" id="need"></p>
+  <div class="nav"><button class="back" id="prev">← 前の手順</button><button id="next">✔ 梱包完了</button></div>`;
+}
+function registerPallet(){
+  if(!palSel.size)return;
+  const no=nextPalletNo(),ls=work.lines.filter(l=>palSel.has(l.row));
+  pallets.push({no,lines:ls});localStorage.setItem(palKey(),no);palSel=new Set();
+  if(GAS_URL)gasPost({action:"pallet",id:work.id,no:order._no,worker,type:shipType,pallet:no,lines:ls}).catch(()=>{});
+  render(true);
+}
+function undoPallet(){
+  const p=pallets[pallets.length-1];if(!p||!confirm(`No.${p.no} の登録を取り消しますか？`))return;
+  pallets.pop();if(+localStorage.getItem(palKey())===p.no)localStorage.setItem(palKey(),p.no-1);
+  if(GAS_URL)gasPost({action:"palletCancel",id:work.id,no:order._no,pallet:p.no}).catch(()=>{});
+  render(true);
 }
 function updateNext(){
   const nx=$("next");if(!nx)return;
   let msg="";
-  if(idx===-1&&!work&&!Object.values(sel).some(q=>q>0))msg="担当する行番と台数を選択してください。";
+  if(idx===-1&&!shipType)msg="出荷形態（バラ出荷／板パレット／網カゴ）を選択してください。";
+  else if(idx===-1&&!work&&!Object.values(sel).some(q=>q>0))msg="担当する行番と台数を選択してください。";
+  else if(idx===pages.length&&restLines().length)msg=`すべての商品を${palUnit()}に登録すると完了できます。`;
   else if(!allChecked())msg="注意事項をすべてチェックすると次へ進めます。";
   nx.disabled=!!msg;$("need").textContent=msg;
 }
@@ -327,7 +395,7 @@ async function startWork(){
   const qty=ls.reduce((a,l)=>a+l.qty,0);
   work={worker,lines:ls,qty,start:Date.now(),id:null};
   if(GAS_URL){
-    try{const r=await gasPost({action:"start",no:order._no,total:order["受注数"]||"",lines:ls,worker});work.id=r.id}
+    try{const r=await gasPost({action:"start",no:order._no,total:order["受注数"]||"",lines:ls,worker,type:shipType});work.id=r.id}
     catch(e){alert("作業開始を記録できませんでした。通信状態を確認してください。（作業はこのまま続けられます）")}
   }
   return true;
@@ -337,12 +405,14 @@ async function finishWork(){
   out.innerHTML=`<section class="card finish"><h2>記録中…</h2></section>`;
   let min=Math.round((Date.now()-work.start)/6000)/10,qty=work.qty||1,st=null,saved=false;
   if(GAS_URL&&work.id){
-    try{const r=await gasPost({action:"finish",id:work.id});if(r.ok){min=r.minutes;st=r.status;saved=true}}catch(e){}
+    try{const r=await gasPost({action:"finish",id:work.id,type:shipType,pallets});if(r.ok){min=r.minutes;st=r.status;saved=true}}catch(e){}
   }
   const per=Math.round(min/qty*10)/10;
   out.innerHTML=`<section class="card finish">
     <h2>✔ 梱包お疲れさまでした</h2>
-    <p class="res-sub">${work.lines.map(l=>`${esc(l.row)}行目×${l.qty}台`).join("、")}</p>
+    <p class="res-sub">${work.lines.map(l=>`${esc(lineLabel(l))}×${l.qty}台`).join("、")}</p>
+    <p class="res-sub">出荷形態：<b>${esc(shipType)}</b></p>
+    ${pallets.length?`<p class="finpal">${pallets.map(p=>`<b>${esc(palUnit())} No.${p.no}</b>：${p.lines.map(l=>`${esc(lineLabel(l))}×${esc(l.qty)}台`).join("、")}`).join("<br>")}</p>`:""}
     <p class="res-sub">合計 ${esc(qty)}台　／　作業時間 ${esc(min)}分</p>
     <p class="per">1台あたり <b>${esc(per)}</b> 分</p>
     ${st?`<p>指示書の状態：<b class="${st.state==="梱包完了"?"ok":"busy"}">${esc(st.state)}</b>（完了 ${esc(st.done)} / ${esc(st.total)}台）</p>`:""}
@@ -350,14 +420,26 @@ async function finishWork(){
     <button id="restart">次の指示書を読み取る</button></section>`;
   $("restart").onclick=reset;work=null;
 }
-function render(){
-  const out=$("result");out.innerHTML=idx===-1?prepPage():stepPage();window.scrollTo(0,0);
+function render(keepScroll){
+  const out=$("result");
+  out.innerHTML=idx===-1?prepPage():idx===pages.length?palletPage():stepPage();
+  if(!keepScroll)window.scrollTo(0,0);
   out.querySelectorAll("img.photo").forEach(im=>{
     im.onerror=()=>{const d=document.createElement("p");d.className="missing";d.textContent="写真が見つかりません："+im.dataset.name;im.nextElementSibling?.remove();im.replaceWith(d)};
     im.onclick=()=>{$("zoom").querySelector("img").src=im.src;$("zoom").style.display="flex"}});
   out.querySelectorAll(".chk input").forEach(b=>b.onchange=()=>{
     b.checked?checked.add(b.dataset.id):checked.delete(b.dataset.id);
     b.parentElement.classList.toggle("on",b.checked);updateNext()});
+  // 出荷形態の選択
+  out.querySelectorAll("[data-ship]").forEach(b=>b.onclick=()=>{
+    shipType=b.dataset.ship;
+    out.querySelectorAll("[data-ship]").forEach(x=>x.classList.toggle("on",x.dataset.ship===shipType));
+    updateNext()});
+  // パレットまとめ
+  out.querySelectorAll("[data-prow]").forEach(b=>b.onchange=()=>{
+    b.checked?palSel.add(b.dataset.prow):palSel.delete(b.dataset.prow);render(true)});
+  if($("preg"))$("preg").onclick=registerPallet;
+  if($("pundo"))$("pundo").onclick=undoPallet;
   if($("reload"))$("reload").onclick=refreshShared;
   if(idx===-1)redrawLines();
   updateNext();
@@ -366,9 +448,11 @@ function render(){
     if($("next").disabled)return;
     if(idx===-1&&!work){$("next").disabled=true;await startWork()}
     done.add(idx);
-    if(idx<pages.length-1){idx++;render()}else finishWork()};
+    if(idx<pages.length-1){idx++;render()}
+    else if(idx===pages.length-1&&needsPallet()){idx=pages.length;render()}
+    else finishWork()};
 }
-function reset(){scanMsg("");$("result").innerHTML="";$("number").value="";$("top").style.display="";order=null;work=null;shared=null;sel={};checked=new Set();window.scrollTo(0,0)}
+function reset(){scanMsg("");$("result").innerHTML="";$("number").value="";$("top").style.display="";order=null;work=null;shared=null;sel={};checked=new Set();shipType="";pallets=[];palSel=new Set();window.scrollTo(0,0)}
 $("lookup").onclick=()=>show($("number").value);
 $("number").onkeydown=e=>{if(e.key==="Enter")show(e.target.value)};
 $("wchange").onclick=changeWorker;
@@ -379,7 +463,6 @@ const NEED_SAME=2;        // 同じ番号を何回続けて読んだら確定す
 let lastCode="",sameCnt=0;
 const scanMsg=t=>$("scanmsg").textContent=t;
 function fmts(){const F=Html5QrcodeSupportedFormats;return[F.CODE_128,F.CODE_39,F.CODE_93,F.ITF,F.CODABAR]}
-// 数字だけ・指定桁数のときだけ有効（アルファベット混じりは誤読として捨てる）
 // 読み取った文字から数字だけ取り出し、登録済みの出荷指示番号と照合する
 // （バーコードに英字や記号が含まれていても、番号部分が一致すれば有効）
 function validCode(t){const d=String(t||"").replace(/\D/g,"");if(!d)return null;
