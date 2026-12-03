@@ -25,19 +25,15 @@ button{cursor:pointer;border:0;border-radius:10px;font-weight:bold;font-family:i
 .error{color:var(--red);font-weight:bold}
 .tag{display:inline-block;background:#e5eeff;color:var(--navy);border-radius:6px;padding:4px 10px;margin:3px 6px 3px 0;font-size:15px;font-weight:bold}
 .tag.method{background:#fde8e8;color:var(--red);border:1px solid #f3b4b4}
-/* 進捗 */
 .progress{display:flex;align-items:center;gap:4px;overflow-x:auto;white-space:nowrap;margin:10px 0}
 .pi{border:1px solid #d0d9e8;border-radius:8px;padding:8px 11px;background:#fff;font-weight:bold;font-size:14px}
 .pi.active{background:var(--blue);color:#fff;border-color:var(--blue)}
 .pi.done{border-color:var(--green);color:#167a38}
 .arrow{color:#8b96a8;font-size:20px}
-/* 上部の指示書情報 */
 .summary{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:center;font-size:16px}
 .summary b{color:#52647c;font-weight:normal;margin-right:6px}
 .summary .val{font-weight:bold;font-size:18px}
-/* 準備ページ */
 .prep-title{font-size:24px;font-weight:bold;margin:6px 0 2px}
-.prep-sub{color:#52647c;margin:0 0 6px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .box h3{margin:0 0 10px;font-size:18px;display:flex;align-items:center;gap:8px}
 .box h3 .icon{font-size:22px}
@@ -47,20 +43,15 @@ button{cursor:pointer;border:0;border-radius:10px;font-weight:bold;font-family:i
 .case .type{font-size:26px;font-weight:bold;color:var(--navy)}
 .case .cnt{font-size:20px;font-weight:bold;color:var(--red)}
 .case-none{color:#52647c;font-size:16px}
-.warnbox{border:3px solid #e0b100;background:#fffaf0}
-.warnbox ul{margin:0;padding-left:22px}
-.warnbox li{font-size:17px;line-height:1.6;margin:4px 0}
-/* 出荷形態 */
 .shipbox{border:3px solid var(--green)}
 .shipbox .tab.on{background:var(--green);border-color:var(--green)}
-/* 手順ページ */
 .step-title{font-size:24px;font-weight:bold;display:flex;gap:10px;align-items:center}
 .num{background:var(--blue);color:#fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;flex-shrink:0}
 .sub{border-top:1px solid #e3e7ee;padding-top:12px;margin-top:12px}
 .sub:first-of-type{border-top:0}
 .branch{display:inline-block;background:var(--navy);color:#fff;border-radius:5px;padding:3px 10px;font-size:14px}
 .explain{font-size:19px;line-height:1.7;margin:10px 0;white-space:pre-wrap}
-.warn{background:var(--yellow);border-radius:8px;padding:10px 12px;font-size:17px;white-space:pre-wrap}
+.warn{background:var(--yellow);border-radius:8px;padding:10px 12px;font-size:17px;white-space:normal}
 .photo{display:block;max-width:440px;max-height:280px;width:auto;margin:12px auto 4px;border-radius:8px;object-fit:contain;cursor:zoom-in}
 .hint{text-align:center;font-size:13px;color:#52647c;margin:0}
 .missing{color:var(--red);font-size:13px}
@@ -87,23 +78,17 @@ button{cursor:pointer;border:0;border-radius:10px;font-weight:bold;font-family:i
 .chk input{width:28px;height:28px;flex-shrink:0;accent-color:var(--green)}
 .chk.on{border-color:var(--green);background:#e8f5e9}
 .warn-h{font-weight:bold;margin-bottom:4px}
-.warn{white-space:normal}
 .reload{background:#e5eeff;color:var(--navy);padding:6px 12px;font-size:14px}
 .lh .reload{margin-left:auto}
 .ok{color:var(--green);font-weight:bold}.busy{color:#d07a00}
 .need{color:var(--red);font-weight:bold;text-align:center;margin:8px 0 0;min-height:1em}
 .res-sub{font-size:18px}.per{font-size:22px}.per b{font-size:44px;color:var(--blue)}
-/* パレットまとめページ */
-.pitem{display:flex;align-items:center;gap:12px;padding:12px 14px;margin:8px 0;border:2px solid #b9c7dc;border-radius:10px;background:#fff;font-size:19px;cursor:pointer}
-.pitem input{width:30px;height:30px;flex-shrink:0;accent-color:var(--blue)}
-.pitem.on{border-color:var(--blue);background:#f2f7ff}
-.regbtn{width:100%;margin-top:10px;padding:18px;font-size:20px;background:var(--blue);color:#fff}
+.regbtn{width:100%;margin-top:12px;padding:18px;font-size:20px;background:var(--blue);color:#fff}
 .regbtn:disabled{opacity:.4}
 .pal-done{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:2px solid var(--green);background:#e8f5e9;border-radius:10px;padding:10px 14px;margin:8px 0;font-size:17px}
 .pno{font-size:30px;font-weight:bold;color:var(--red);min-width:110px}
 .pal-done .reload{margin-left:auto}
 .finpal{display:inline-block;text-align:left;font-size:17px;line-height:1.7}
-/* 下部ボタン */
 .nav{display:flex;gap:14px;position:sticky;bottom:0;background:var(--bg);padding:14px 0}
 .nav button{flex:1;padding:18px;font-size:19px;color:#fff;background:var(--green)}
 .nav button.back{background:#5a6d86}
@@ -152,24 +137,13 @@ let members=[],lineRows=[];
 const SHORT={1:"確認",2:"ラベル",3:"ケース",4:"QR照合",5:"緩衝材"};
 // ===== 出荷形態 =====
 const SHIP_TYPES=["バラ出荷","板パレット","網カゴ"];
-let shipType="",pallets=[],palSel=new Set();
+let shipType="",pallets=[],palSel={},palBusy=false;
 const needsPallet=()=>shipType==="板パレット"||shipType==="網カゴ";
 const palUnit=()=>shipType==="網カゴ"?"網カゴ":"パレット";
 let orders=[],steps=[],loaded=false,scanner=null;
 let order=null,values=[],pages=[],idx=0,done=new Set();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function parseCSV(text){
-  text=text.replace(/^\uFEFF/,"");const rows=[];let row=[],v="",q=false;
-  for(let i=0;i<text.length;i++){const c=text[i];
-    if(q){if(c=='"'){if(text[i+1]=='"'){v+='"';i++}else q=false}else v+=c}
-    else if(c=='"')q=true;else if(c==','){row.push(v);v=""}
-    else if(c=='\n'){row.push(v);rows.push(row);row=[];v=""}else if(c!='\r')v+=c}
-  if(v||row.length){row.push(v);rows.push(row)}
-  const head=(rows.shift()||[]).map(h=>h.trim());
-  return rows.filter(r=>r.some(x=>x.trim())).map(r=>Object.fromEntries(head.map((h,i)=>[h,(r[i]||"").trim()])));
-}
-async function load(url){const r=await fetch(url+"&_="+Date.now(),{cache:"no-store"});if(!r.ok)throw Error(r.status);return parseCSV(await r.text())}
 function csvRows(text){
   text=text.replace(/^\uFEFF/,"");const rows=[];let row=[],v="",q=false;
   for(let i=0;i<text.length;i++){const c=text[i];
@@ -177,9 +151,13 @@ function csvRows(text){
     else if(c=='"')q=true;else if(c==','){row.push(v);v=""}
     else if(c=='\n'){row.push(v);rows.push(row);row=[];v=""}else if(c!='\r')v+=c}
   if(v||row.length){row.push(v);rows.push(row)}return rows}
+function parseCSV(text){
+  const rows=csvRows(text),head=(rows.shift()||[]).map(h=>h.trim());
+  return rows.filter(r=>r.some(x=>x.trim())).map(r=>Object.fromEntries(head.map((h,i)=>[h,(r[i]||"").trim()])));
+}
 async function loadText(url){const r=await fetch(url+"&_="+Date.now(),{cache:"no-store"});if(!r.ok)throw Error(r.status);return r.text()}
+async function load(url){return parseCSV(await loadText(url))}
 async function loadMembers(){try{members=parseCSV(await loadText(MEMBERS_CSV_URL)).map(r=>r["氏名"]).filter(Boolean)}catch(e){members=[]}}
-// 行番タブ：列名で探し、見つからなければ A列・B列・C列を使う
 const normRow=v=>{const s=String(v||"").trim();return /^\d{1,2}$/.test(s)?s.padStart(3,"0"):s};
 async function loadLines(){try{
   const rows=csvRows(await loadText(LINES_CSV_URL)),h=(rows.shift()||[]).map(x=>x.trim());
@@ -193,7 +171,6 @@ async function init(){
   catch(e){$("result").innerHTML='<p class="error">データを読み込めませんでした。通信状態を確認してください。</p>'}
 }
 const tokens=s=>String(s||"").split(/[・\n、]/).map(x=>x.trim()).filter(Boolean);
-// 条件：共通／「A」／「A／B」(どれか)／「A・B」(すべて)／「○○以外」
 function cond(text){text=String(text||"").trim();if(!text||text==="共通")return true;if(text==="該当なし")return false;
   return text.split(/[・＋+]/).every(p=>p.split(/[／\/]/).some(t=>{t=t.trim();return t.endsWith("以外")?!values.includes(t.slice(0,-2)):values.includes(t)}))}
 function choose(group){
@@ -205,7 +182,6 @@ function choose(group){
 }
 function imgName(r){let s=(r["画像"]||"").trim();if(!s)return"";if(/^https?:/i.test(s))return s;
   s=s.replace(/\\/g,"/").split("/").pop().trim();return s.replace(/\.(jpe?g|png|gif|webp)$/i,m=>m.toLowerCase())}
-// 「G-7×47枚、G-8×47枚」→[{type,count}]
 function cases(s){return String(s||"").split(/[、,\n]/).map(x=>x.trim()).filter(Boolean).map(x=>{
   const m=x.match(/^(.+?)\s*[×xX＊*]\s*(\d+)\s*枚?$/);return m?{type:m[1].trim(),count:m[2]+"枚"}:{type:x,count:""}})}
 function show(input){
@@ -217,7 +193,7 @@ function show(input){
   const g={};steps.forEach(r=>(g[r["手順番号"]]??=[]).push(r));
   pages=Object.keys(g).sort((a,b)=>a-b).map(k=>({no:k,rows:choose(g[k])})).filter(p=>p.rows.length);
   lines=linesOf(n);sel={};
-  shipType="";pallets=[];palSel=new Set();
+  shipType="";pallets=[];palSel={};
   idx=-1;done=new Set();checked=new Set();work=null;shared=null;$("top").style.display="none";render();refreshShared();
 }
 function header(){
@@ -233,7 +209,7 @@ function header(){
     <span><b>担当</b><span class="val">${esc(worker)}</span></span>
   </div><nav class="progress">${prog}</nav>`;
 }
-// ===== 担当者（URLを開いたときに1回だけ選択）=====
+// ===== 担当者 =====
 let worker=localStorage.getItem("worker")||"";
 function showWorker(){
   $("wname").textContent=worker||"未選択";
@@ -246,14 +222,13 @@ function showWorker(){
 }
 function changeWorker(){if(work){alert("作業中は担当者を変更できません。");return}
   worker="";localStorage.removeItem("worker");order=null;showWorker()}
-// ===== 行番（行番タブ：A 出荷指示番号／B 行番／C 台数）=====
+// ===== 行番 =====
 function linesOf(n){
   const m=new Map();
   lineRows.filter(r=>r.no===n).forEach(r=>{const q=+r.qty||0;if(!m.has(r.row)||m.get(r.row)<q)m.set(r.row,q)});
   const a=[...m].map(([row,qty])=>({row,qty})).sort((x,y)=>String(x.row).localeCompare(String(y.row),"ja",{numeric:true}));
   return a.length?a:[{row:"-",qty:+order["受注数"]||1,none:true}];
 }
-// 行番ごとの完了台数・作業中の人
 function lineState(row){
   const ws=(shared?.works||[]).filter(w=>String(w.row)===String(row));
   return{done:ws.filter(w=>w.state==="完了").reduce((a,w)=>a+(+w.qty||0),0),
@@ -272,12 +247,12 @@ function linesHtml(){
     </div>`}).join("");
 }
 function bindLines(){
-  $("result").querySelectorAll(".lbtn").forEach(b=>b.onclick=()=>{const r=b.dataset.row,l=lines.find(x=>String(x.row)===r);
+  $("result").querySelectorAll(".lbtn[data-row]").forEach(b=>b.onclick=()=>{const r=b.dataset.row,l=lines.find(x=>String(x.row)===r);
     if(sel[r]!=null)delete sel[r];else{const s=lineState(r);
       if(s.busy.length&&!confirm(`${r}行目は ${s.busy.join("、")} が作業中です。選択しますか？`))return;
       sel[r]=Math.max(l.qty-s.done,0)}
     redrawLines()});
-  $("result").querySelectorAll(".qty .tab").forEach(b=>b.onclick=()=>{sel[b.dataset.row]=+b.dataset.q;redrawLines()});
+  $("result").querySelectorAll(".qty .tab[data-q]").forEach(b=>b.onclick=()=>{sel[b.dataset.row]=+b.dataset.q;redrawLines()});
 }
 function redrawLines(){const el=$("lines");if(!el)return;el.innerHTML=linesHtml();bindLines();
   const st=shared&&!shared.error?shared:null,tot=Object.values(sel).reduce((a,b)=>a+b,0);
@@ -330,7 +305,6 @@ function prepPage(){
 function stepPage(){
   const p=pages[idx],last=idx===pages.length-1;
   let h=header()+`<section class="card"><div class="step-title"><span class="num">${esc(p.no)}</span>手順 ${idx+1}／${pages.length}　${esc(p.rows[0]["手順名"])}</div>`;
-  // スリーブ必要数は手順2のときだけ表示
   const sv=String(order["スリーブ必要数"]||"").trim();
   if(String(p.no)==="2"&&sv)h+=`<div class="sleeve"><span class="sl-h">🧤 スリーブ必要数</span><span class="sl-v">${esc(sv)}</span></div>`;
   p.rows.forEach((r,ri)=>{const im=imgName(r),ns=noteItems(r["注意"]);
@@ -342,22 +316,36 @@ function stepPage(){
   return h+`</section><p class="need" id="need"></p><div class="nav"><button class="back" id="prev">← 前の手順</button><button id="next">${nextLabel}</button></div>`;
 }
 // ===== パレットまとめ（板パレット／網カゴのとき、最後に表示）=====
+// 最初のページと同じ形：行番をタップ → 台数を選ぶ。1つの行番を複数のパレットに分けることもできる
 const lineLabel=l=>l.row==="-"?"指示書全体":`${l.row}行目`;
 const palKey=()=>"palletNo:"+order._no;
-// 次のパレット番号：この端末で使った最後の番号と、記録側の番号の大きいほう＋1（指示番号ごとに1から）
 function nextPalletNo(){
   const local=+localStorage.getItem(palKey())||0,remote=+(shared?.lastPallet)||0,cur=pallets.length?Math.max(...pallets.map(p=>p.no)):0;
   return Math.max(local,remote,cur)+1;
 }
-function restLines(){const used=new Set(pallets.flatMap(p=>p.lines.map(l=>l.row)));return work.lines.filter(l=>!used.has(l.row))}
+function palRest(row){const l=work.lines.find(x=>String(x.row)===String(row));
+  const used=pallets.reduce((a,p)=>a+p.lines.filter(x=>String(x.row)===String(row)).reduce((b,x)=>b+(+x.qty||0),0),0);
+  return Math.max((+l?.qty||0)-used,0)}
+function restLines(){return work.lines.filter(l=>palRest(l.row)>0)}
+function palLinesHtml(){
+  return work.lines.map(l=>{const rest=palRest(l.row),on=palSel[l.row]!=null,fin=rest===0,put=(+l.qty||0)-rest;
+    return `<div class="line ${on?"on":""} ${fin?"fin":""}">
+      <button class="lbtn" data-prow="${esc(l.row)}" ${fin||palBusy?"disabled":""}>
+        <span class="lno">${on?"☑":"☐"} ${esc(l.row)}</span>
+        <span class="lqty">積載済 <b>${put}</b> / ${esc(l.qty)}台</span>
+        ${fin?`<span class="ok">✔ 積載完了</span>`:`<span>残り <b>${rest}</b>台</span>`}
+      </button>
+      ${on&&!fin?`<div class="tabs qty">${Array.from({length:rest},(_,i)=>i+1).map(q=>`<button class="tab ${palSel[l.row]===q?"on":""}" data-prow="${esc(l.row)}" data-pq="${q}">${q}台</button>`).join("")}</div>`:""}
+    </div>`}).join("");
+}
 function palletPage(){
-  const u=palUnit(),rest=restLines();
+  const u=palUnit(),rest=restLines(),tot=Object.values(palSel).reduce((a,b)=>a+b,0);
   return header()+`<section class="card">
     <div class="step-title"><span class="num">📦</span>${esc(u)}まとめ（${esc(shipType)}）</div>
-    <p class="explain">同じ${esc(u)}に載せた商品をタップして選び、「この${esc(u)}で登録」を押してください。${esc(u)}番号は指示番号ごとに1から自動で付きます。</p>
-    ${rest.length?rest.map(l=>{const on=palSel.has(l.row);
-      return `<label class="pitem ${on?"on":""}"><input type="checkbox" data-prow="${esc(l.row)}" ${on?"checked":""}><span><b>${esc(lineLabel(l))}</b>　${esc(l.qty)}台</span></label>`}).join("")
-      +`<button class="regbtn" id="preg" ${palSel.size?"":"disabled"}>この${esc(u)}で登録（${esc(u)}番号 No.${nextPalletNo()}）</button>`
+    <p class="explain">同じ${esc(u)}に載せた行番をタップして台数を選び、「この${esc(u)}で登録」を押してください。${esc(u)}番号は指示番号ごとに1から自動で付きます。</p>
+    <div id="plines">${palLinesHtml()}</div>
+    ${rest.length?`<p class="selsum">選択中：<b>${Object.keys(palSel).length}</b>行　合計 <b>${tot}</b>台</p>
+      <button class="regbtn" id="preg" ${tot&&!palBusy?"":"disabled"}>${palBusy?"登録中…":`この${esc(u)}で登録`}</button>`
       :`<p class="ok">✔ すべての商品を${esc(u)}に登録しました</p>`}
   </section>
   <section class="card">
@@ -368,17 +356,25 @@ function palletPage(){
   <p class="need" id="need"></p>
   <div class="nav"><button class="back" id="prev">← 前の手順</button><button id="next">✔ 梱包完了</button></div>`;
 }
-function registerPallet(){
-  if(!palSel.size)return;
-  const no=nextPalletNo(),ls=work.lines.filter(l=>palSel.has(l.row));
-  pallets.push({no,lines:ls});localStorage.setItem(palKey(),no);palSel=new Set();
-  if(GAS_URL)gasPost({action:"pallet",id:work.id,no:order._no,worker,type:shipType,pallet:no,lines:ls}).catch(()=>{});
-  render(true);
+async function registerPallet(){
+  const ls=Object.entries(palSel).filter(([,q])=>q>0).map(([row,qty])=>({row,qty}));
+  if(!ls.length||palBusy)return;
+  palBusy=true;render(true);
+  let no=null;
+  // スプレッドシート側で番号を決める（同じ指示番号なら、複数人でも通し番号）
+  if(GAS_URL&&work.id){
+    try{const r=await gasPost({action:"pallet",id:work.id,no:order._no,worker,type:shipType,lines:ls});if(r.ok)no=+r.pallet}catch(e){}
+    if(!no)alert("スプレッドシートに記録できませんでした。この端末の番号で登録します。（責任者に連絡してください）");
+  }
+  if(!no)no=nextPalletNo();
+  pallets.push({no,lines:ls});
+  localStorage.setItem(palKey(),Math.max(no,+localStorage.getItem(palKey())||0));
+  palSel={};palBusy=false;render(true);
 }
-function undoPallet(){
+async function undoPallet(){
   const p=pallets[pallets.length-1];if(!p||!confirm(`No.${p.no} の登録を取り消しますか？`))return;
   pallets.pop();if(+localStorage.getItem(palKey())===p.no)localStorage.setItem(palKey(),p.no-1);
-  if(GAS_URL)gasPost({action:"palletCancel",id:work.id,no:order._no,pallet:p.no}).catch(()=>{});
+  if(GAS_URL&&work.id){try{await gasPost({action:"palletCancel",id:work.id,no:order._no,pallet:p.no})}catch(e){alert("スプレッドシートの取消ができませんでした。責任者に連絡してください。")}}
   render(true);
 }
 function updateNext(){
@@ -388,7 +384,7 @@ function updateNext(){
   else if(idx===-1&&!work&&!Object.values(sel).some(q=>q>0))msg="担当する行番と台数を選択してください。";
   else if(idx===pages.length&&restLines().length)msg=`すべての商品を${palUnit()}に登録すると完了できます。`;
   else if(!allChecked())msg="注意事項をすべてチェックすると次へ進めます。";
-  nx.disabled=!!msg;$("need").textContent=msg;
+  nx.disabled=!!msg||palBusy;$("need").textContent=msg;
 }
 async function startWork(){
   const ls=Object.entries(sel).filter(([,q])=>q>0).map(([row,qty])=>({row,qty}));
@@ -405,7 +401,7 @@ async function finishWork(){
   out.innerHTML=`<section class="card finish"><h2>記録中…</h2></section>`;
   let min=Math.round((Date.now()-work.start)/6000)/10,qty=work.qty||1,st=null,saved=false;
   if(GAS_URL&&work.id){
-    try{const r=await gasPost({action:"finish",id:work.id,type:shipType,pallets});if(r.ok){min=r.minutes;st=r.status;saved=true}}catch(e){}
+    try{const r=await gasPost({action:"finish",id:work.id,type:shipType});if(r.ok){min=r.minutes;st=r.status;saved=true}}catch(e){}
   }
   const per=Math.round(min/qty*10)/10;
   out.innerHTML=`<section class="card finish">
@@ -430,20 +426,20 @@ function render(keepScroll){
   out.querySelectorAll(".chk input").forEach(b=>b.onchange=()=>{
     b.checked?checked.add(b.dataset.id):checked.delete(b.dataset.id);
     b.parentElement.classList.toggle("on",b.checked);updateNext()});
-  // 出荷形態の選択
   out.querySelectorAll("[data-ship]").forEach(b=>b.onclick=()=>{
     shipType=b.dataset.ship;
     out.querySelectorAll("[data-ship]").forEach(x=>x.classList.toggle("on",x.dataset.ship===shipType));
     updateNext()});
-  // パレットまとめ
-  out.querySelectorAll("[data-prow]").forEach(b=>b.onchange=()=>{
-    b.checked?palSel.add(b.dataset.prow):palSel.delete(b.dataset.prow);render(true)});
+  // パレットまとめ：行番をタップ → 台数を選択
+  out.querySelectorAll(".lbtn[data-prow]").forEach(b=>b.onclick=()=>{const r=b.dataset.prow;
+    if(palSel[r]!=null)delete palSel[r];else palSel[r]=palRest(r);render(true)});
+  out.querySelectorAll("[data-pq]").forEach(b=>b.onclick=()=>{palSel[b.dataset.prow]=+b.dataset.pq;render(true)});
   if($("preg"))$("preg").onclick=registerPallet;
   if($("pundo"))$("pundo").onclick=undoPallet;
   if($("reload"))$("reload").onclick=refreshShared;
   if(idx===-1)redrawLines();
   updateNext();
-  $("prev").onclick=()=>{if(idx===-1){if(work&&!confirm("作業を中止して番号入力に戻りますか？"))return;reset()}else{idx--;render()}};
+  $("prev").onclick=()=>{if(palBusy)return;if(idx===-1){if(work&&!confirm("作業を中止して番号入力に戻りますか？"))return;reset()}else{idx--;render()}};
   $("next").onclick=async()=>{
     if($("next").disabled)return;
     if(idx===-1&&!work){$("next").disabled=true;await startWork()}
@@ -452,26 +448,22 @@ function render(keepScroll){
     else if(idx===pages.length-1&&needsPallet()){idx=pages.length;render()}
     else finishWork()};
 }
-function reset(){scanMsg("");$("result").innerHTML="";$("number").value="";$("top").style.display="";order=null;work=null;shared=null;sel={};checked=new Set();shipType="";pallets=[];palSel=new Set();window.scrollTo(0,0)}
+function reset(){scanMsg("");$("result").innerHTML="";$("number").value="";$("top").style.display="";order=null;work=null;shared=null;sel={};checked=new Set();shipType="";pallets=[];palSel={};palBusy=false;window.scrollTo(0,0)}
 $("lookup").onclick=()=>show($("number").value);
 $("number").onkeydown=e=>{if(e.key==="Enter")show(e.target.value)};
 $("wchange").onclick=changeWorker;
 $("zoom").onclick=()=>$("zoom").style.display="none";
-// ===== バーコード読み取り（iPad向けに改善）=====
-const BARCODE_LEN=10;     // 出荷指示番号の桁数
-const NEED_SAME=2;        // 同じ番号を何回続けて読んだら確定するか
+// ===== バーコード読み取り =====
+const BARCODE_LEN=10,NEED_SAME=2;
 let lastCode="",sameCnt=0;
 const scanMsg=t=>$("scanmsg").textContent=t;
 function fmts(){const F=Html5QrcodeSupportedFormats;return[F.CODE_128,F.CODE_39,F.CODE_93,F.ITF,F.CODABAR]}
-// 読み取った文字から数字だけ取り出し、登録済みの出荷指示番号と照合する
-// （バーコードに英字や記号が含まれていても、番号部分が一致すれば有効）
 function validCode(t){const d=String(t||"").replace(/\D/g,"");if(!d)return null;
   const nos=orders.map(r=>String(r["出荷指示番号"]||"").replace(/\D/g,"")).filter(Boolean);
   if(!nos.length)return d.length>=BARCODE_LEN?d:null;
   if(nos.includes(d))return d;
   const hit=nos.filter(n=>n.length>=6&&d.includes(n)).sort((a,b)=>b.length-a.length)[0];
   return hit||null}
-let lastRaw="";
 async function stopScan(){if(scanner){await scanner.stop().catch(()=>{});scanner.clear?.();scanner=null}
   $("reader").innerHTML="";$("scan").textContent="▥ 出荷指示書を読み取る";scanMsg("")}
 let accepting=false;
@@ -480,16 +472,14 @@ $("scan").onclick=async()=>{
   if(scanner){await stopScan();return}
   if(typeof Html5Qrcode==="undefined"){alert("読み取り機能を読み込めません。通信を確認してください。");return}
   lastCode="";sameCnt=0;
-  scanner=new Html5Qrcode("reader",{formatsToSupport:fmts(),verbose:false,
-    experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+  scanner=new Html5Qrcode("reader",{formatsToSupport:fmts(),verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
   const cfg={fps:20,disableFlip:true,
-    // 横長のバーコードに合わせて、画面幅の90%×高さ35%を読み取り範囲にする
     qrbox:(w,h)=>({width:Math.floor(w*0.9),height:Math.max(80,Math.floor(Math.min(h,w)*0.35))}),
     videoConstraints:{facingMode:"environment",width:{ideal:1280},height:{ideal:720}}};
   try{
     await scanner.start({facingMode:"environment"},cfg,t=>{
       const c=validCode(t);
-      if(!c){lastRaw=t;scanMsg("該当する番号がありません（読み取り結果："+t+"）");return}
+      if(!c){scanMsg("該当する番号がありません（読み取り結果："+t+"）");return}
       if(c===lastCode)sameCnt++;else{lastCode=c;sameCnt=1}
       if(sameCnt>=NEED_SAME)accept(c);else scanMsg("確認中… "+c);
     },()=>{});
@@ -497,7 +487,6 @@ $("scan").onclick=async()=>{
     scanMsg("バーコードを横長の枠に合わせてください（10〜20cm離すとピントが合います）");
   }catch(e){scanner=null;alert("カメラを起動できません。カメラの許可を確認してください。")}
 };
-// 写真で読む：iPad標準カメラで撮影した1枚から読み取る（ピントが合いやすい）
 $("photoScan").onclick=async()=>{await stopScan();$("photoFile").value="";$("photoFile").click()};
 $("photoFile").onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
