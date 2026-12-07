@@ -43,8 +43,18 @@ button{cursor:pointer;border:0;border-radius:10px;font-weight:bold;font-family:i
 .case .type{font-size:26px;font-weight:bold;color:var(--navy)}
 .case .cnt{font-size:20px;font-weight:bold;color:var(--red)}
 .case-none{color:#52647c;font-size:16px}
+.judge{border:3px solid var(--orange);background:#fffaf0}
+.judge.pal{border-color:var(--red);background:#fff1f1}
+.judge.bara{border-color:var(--green);background:#f0faf3}
+.jres{font-size:30px;font-weight:bold;margin:2px 0 6px}
+.judge.pal .jres{color:var(--red)}.judge.bara .jres{color:var(--green)}
+.jsub{font-size:17px;line-height:1.6}
+.j3{display:inline-block;background:var(--red);color:#fff;border-radius:6px;padding:4px 12px;font-size:18px;font-weight:bold;margin-top:6px}
+.jdet{font-size:14px;color:#52647c;margin-top:6px}
 .shipbox{border:3px solid var(--green)}
 .shipbox .tab.on{background:var(--green);border-color:var(--green)}
+.tab .rec{display:block;font-size:13px;color:var(--red)}
+.tab.on .rec{color:#fff}
 .step-title{font-size:24px;font-weight:bold;display:flex;gap:10px;align-items:center}
 .num{background:var(--blue);color:#fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;flex-shrink:0}
 .sub{border-top:1px solid #e3e7ee;padding-top:12px;margin-top:12px}
@@ -69,6 +79,7 @@ button{cursor:pointer;border:0;border-radius:10px;font-weight:bold;font-family:i
 .lbtn{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;background:none;color:#17233c;text-align:left;padding:8px;font-size:17px}
 .lno{font-size:21px;font-weight:bold;min-width:90px}
 .lcase{font-size:15px;color:#52647c}
+.mine{font-size:13px;background:var(--blue);color:#fff;border-radius:5px;padding:2px 8px}
 .lbtn .busy{font-size:14px;font-weight:bold}
 .tabs.qty{padding:4px 8px 8px}
 .selsum{font-size:17px;margin:10px 0 0}
@@ -93,6 +104,7 @@ button{cursor:pointer;border:0;border-radius:10px;font-weight:bold;font-family:i
 .pno{font-size:26px;font-weight:bold;color:var(--red);min-width:110px}
 .pal-done.bara .pno{color:var(--orange)}
 .pw{font-size:15px;color:#52647c}
+.pw b{color:#17233c;font-size:17px}
 .pal-done .reload{margin-left:auto}
 .okuri{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:14px 0}
 .okuri div{background:#eef4ff;border:2px solid var(--blue);border-radius:10px;padding:10px 18px;min-width:120px}
@@ -111,7 +123,7 @@ button{cursor:pointer;border:0;border-radius:10px;font-weight:bold;font-family:i
  main{padding:10px 10px 100px}.grid{grid-template-columns:1fr}
  .step-title,.prep-title{font-size:20px}.explain{font-size:17px}
  .photo{max-width:100%;max-height:220px}.nav button{font-size:16px;padding:15px 6px}
- .case .type{font-size:22px}.regbtns{flex-direction:column}
+ .case .type{font-size:22px}.regbtns{flex-direction:column}.jres{font-size:24px}
 }
 </style>
 </head>
@@ -141,24 +153,29 @@ const ORDERS_CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vS-x0hZp_e
 const STEPS_CSV_URL ="https://docs.google.com/spreadsheets/d/e/2PACX-1vS-x0hZp_eDL4O40nNsJxQac-69H3PUDNxphv-xR5bT1uG4TaGIg6Db_tXqRSNaA-5zSgeqDq3oXUDW/pub?gid=300963233&single=true&output=csv";
 const MEMBERS_CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vS-x0hZp_eDL4O40nNsJxQac-69H3PUDNxphv-xR5bT1uG4TaGIg6Db_tXqRSNaA-5zSgeqDq3oXUDW/pub?gid=934164460&single=true&output=csv"; // 梱包担当者タブ
 const LINES_CSV_URL  ="https://docs.google.com/spreadsheets/d/e/2PACX-1vS-x0hZp_eDL4O40nNsJxQac-69H3PUDNxphv-xR5bT1uG4TaGIg6Db_tXqRSNaA-5zSgeqDq3oXUDW/pub?gid=888252519&single=true&output=csv"; // 行番タブ
-// ----- ケースサイズマスタ（送り状の個数・重量・荷札枚数の計算用）-----
-const CASEDATA_CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vTvQU9oZIOI1QlYy26KMcbOpJw0UFMHxZ7V24-jBICv7EF9HRxs70z_DLQvYxglO5LqMB27fe4AIZQl/pub?output=csv"; // シート1（B 出荷指示番号／C 受注番号／AT 受注行番号／BD ケースサイズ）
-const WEIGHT_CSV_URL  ="https://docs.google.com/spreadsheets/d/e/2PACX-1vTvQU9oZIOI1QlYy26KMcbOpJw0UFMHxZ7V24-jBICv7EF9HRxs70z_DLQvYxglO5LqMB27fe4AIZQl/pub?gid=1286411649&single=true&output=csv"; // 重量マスタ（A ケースサイズ／B 重量）
-const PACK_CSV_URL    ="https://docs.google.com/spreadsheets/d/e/2PACX-1vTvQU9oZIOI1QlYy26KMcbOpJw0UFMHxZ7V24-jBICv7EF9HRxs70z_DLQvYxglO5LqMB27fe4AIZQl/pub?gid=1853461614&single=true&output=csv"; // 荷姿マスタ（A 出荷形態／B 計算方法／C 値／D 荷札枚数）
+// ----- ケースサイズマスタ -----
+const CASEDATA_CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vTvQU9oZIOI1QlYy26KMcbOpJw0UFMHxZ7V24-jBICv7EF9HRxs70z_DLQvYxglO5LqMB27fe4AIZQl/pub?output=csv"; // シート1（出荷指示番号／受注番号／受注行番号／ケースサイズ）
+const WEIGHT_CSV_URL  ="https://docs.google.com/spreadsheets/d/e/2PACX-1vTvQU9oZIOI1QlYy26KMcbOpJw0UFMHxZ7V24-jBICv7EF9HRxs70z_DLQvYxglO5LqMB27fe4AIZQl/pub?gid=1286411649&single=true&output=csv"; // 重量マスタ（A ケースサイズ／B 重量(kg)／C 容積(才)）
+const PACK_CSV_URL    ="https://docs.google.com/spreadsheets/d/e/2PACX-1vTvQU9oZIOI1QlYy26KMcbOpJw0UFMHxZ7V24-jBICv7EF9HRxs70z_DLQvYxglO5LqMB27fe4AIZQl/pub?gid=1853461614&single=true&output=csv"; // 荷姿マスタ
 // ===== 作業記録用 Apps Script のウェブアプリ URL =====
 const GAS_URL="https://script.google.com/macros/s/AKfycbzY7nZM37Rv0ZC1eQMjneANP7wcMv0h7-T8wGKfJzYZjPQIc-_Ou3JmSg0p8xiykoY9/exec";
+
+// ===== 板パレットの基準（板パレット基準一覧.pdf）=====
+// 合計重量（重量マスタの重量×出荷数量）が120kg以上なら板パレット
+const PALLET_KG=120;
+const PALLET_VOL_RATE=1.7;   // 板パレットの容積＝パレット重量×1.7
+const STACK3=["A-1","D-2","D-3","E-3","P-3","Y-2","G-9","G-10"];   // 板パレットにする場合は3段まで
+
 let members=[],lineRows=[];
 const SHORT={1:"確認",2:"ラベル",3:"ケース",4:"QR照合",5:"緩衝材"};
-// ===== 出荷形態 =====
 const SHIP_TYPES=["バラ出荷","板パレット","網カゴ"];
 const BARA="バラ出荷";
 let shipType="",pallets=[],palSel={},palBusy=false;
 const needsPallet=()=>shipType==="板パレット"||shipType==="網カゴ";
 const palUnit=()=>shipType==="網カゴ"?"網カゴ":"パレット";
-// ===== マスタ =====
-let caseOf={},juchuOf={},weightOf={},packOf={};
+let caseOf={},juchuOf={},weightOf={},volOf={},packOf={};
 let orders=[],steps=[],loaded=false,scanner=null;
-let order=null,values=[],pages=[],idx=0,done=new Set();
+let order=null,values=[],pages=[],idx=0,done=new Set(),judge=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function csvRows(text){
@@ -178,12 +195,12 @@ async function loadMembers(){try{members=parseCSV(await loadText(MEMBERS_CSV_URL
 const normRow=v=>{const s=String(v||"").trim();return /^\d{1,2}$/.test(s)?s.padStart(3,"0"):s};
 const normCase=s=>String(s||"").trim().toUpperCase().replace(/[－ー―‐]/g,"-").replace(/\s/g,"");
 const colIdx=(h,names,def)=>{for(const n of names){const i=h.indexOf(n);if(i>=0)return i}return def};
+const num=s=>{const n=parseFloat(String(s||"").replace(/[^\d.]/g,""));return isNaN(n)?null:n};
 async function loadLines(){try{
   const rows=csvRows(await loadText(LINES_CSV_URL)),h=(rows.shift()||[]).map(x=>x.trim());
   const cNo=colIdx(h,["出荷指示番号"],0),cRow=colIdx(h,["行番"],1),cQty=colIdx(h,["台数","受注数"],2);
   lineRows=rows.map(r=>({no:String(r[cNo]||"").replace(/\D/g,""),qty:String(r[cQty]||"").replace(/[^\d.]/g,""),row:normRow(r[cRow])}))
     .filter(r=>r.no&&r.row)}catch(e){lineRows=[]}}
-// ケースサイズマスタ：シート1（行番ごとのケースサイズと受注番号）／重量マスタ／荷姿マスタ
 async function loadMasters(){
   try{const rows=csvRows(await loadText(CASEDATA_CSV_URL)),h=(rows.shift()||[]).map(x=>x.trim());
     const cNo=colIdx(h,["出荷指示番号"],1),cJ=colIdx(h,["受注番号"],2),cRow=colIdx(h,["受注行番号"],45),cCase=colIdx(h,["ケースサイズ"],55);
@@ -192,7 +209,13 @@ async function loadMasters(){
       const row=normRow(r[cRow]),cs=normCase(r[cCase]);
       if(row&&cs)(caseOf[no]??={})[row]=cs;
       if(r[cJ]&&!juchuOf[no])juchuOf[no]=String(r[cJ]).trim()})}catch(e){caseOf={};juchuOf={}}
-  try{weightOf={};csvRows(await loadText(WEIGHT_CSV_URL)).slice(1).forEach(r=>{const k=normCase(r[0]),w=parseFloat(String(r[1]||"").replace(/[^\d.]/g,""));if(k&&!isNaN(w))weightOf[k]=w})}catch(e){weightOf={}}
+  // 重量マスタ：A ケースサイズ／B 重量(kg)／C 容積(才)。見出しに「容積」「才」があればその列を使う
+  try{weightOf={};volOf={};
+    const rows=csvRows(await loadText(WEIGHT_CSV_URL)),h=(rows.shift()||[]).map(x=>x.trim());
+    let cV=h.findIndex(x=>/容積|才/.test(x));if(cV<0)cV=2;
+    rows.forEach(r=>{const k=normCase(r[0]);if(!k)return;
+      const w=num(r[1]);if(w!=null)weightOf[k]=w;
+      const v=num(r[cV]);if(v!=null)volOf[k]=v})}catch(e){weightOf={};volOf={}}
   try{packOf={};csvRows(await loadText(PACK_CSV_URL)).slice(1).forEach(r=>{const k=String(r[0]||"").trim();if(k)packOf[k]={method:String(r[1]||"").trim(),val:parseFloat(r[2])||0,tag:parseFloat(r[3])||1}})}catch(e){packOf={}}
 }
 async function init(){
@@ -200,24 +223,53 @@ async function init(){
   try{[orders,steps]=await Promise.all([load(ORDERS_CSV_URL),load(STEPS_CSV_URL),loadLines(),loadMasters()]);loaded=true}
   catch(e){$("result").innerHTML='<p class="error">データを読み込めませんでした。通信状態を確認してください。</p>'}
 }
-// ===== 送り状の計算（個数・重量・荷札枚数）=====
-// バラ：個数＝ケース数、重量＝ケース重量合計×値、荷札＝ケース数×荷札枚数
-// 板パレット／網カゴ：個数＝1、重量＝ケース重量合計×値（倍率）または 値（固定）、荷札＝荷札枚数
 function caseSizeOf(row){return (caseOf[order._no]||{})[normRow(row)]||""}
+// ===== 板パレット判定（指示書全体・重量マスタの重量で計算）=====
+function judgePallet(){
+  const unknown=[],by={};let total=0;
+  lines.forEach(l=>{const cs=caseSizeOf(l.row),w=cs?weightOf[cs]:undefined;
+    if(w==null){unknown.push(`${l.row}行目${cs?`（${cs}）`:""}`);return}
+    total+=w*l.qty;(by[cs]??={qty:0,w}).qty+=l.qty});
+  const stack=Object.keys(by).filter(cs=>STACK3.includes(cs));
+  const t=Math.round(total*10)/10;
+  const result=total>=PALLET_KG?"板パレット":"バラ出荷";
+  return{result,reason:`合計重量 ${t}kg（120kg${result==="板パレット"?"以上":"未満"}）`,total,stack,by,unknown}
+}
+function judgeHtml(){
+  const j=judge;if(!j)return"";
+  const cls=j.result==="板パレット"?"pal":"bara";
+  return `<section class="card box judge ${cls}">
+    <h3><span class="icon">🪵</span>板パレット判定</h3>
+    <div class="jres">${j.result==="板パレット"?"板パレットで梱包":"バラ出荷（板パレット不要）"}</div>
+    <div class="jsub">${esc(j.reason)}</div>
+    ${j.result==="板パレット"&&j.stack.length?`<div class="j3">⚠ 3段まで：${esc(j.stack.join("、"))}</div>`:""}
+    <div class="jdet">内訳：${Object.entries(j.by).map(([cs,b])=>`${esc(cs)} ${b.w}kg×${b.qty}個`).join("、")||"なし"}</div>
+    ${j.unknown.length?`<p class="error">重量が分からない行があります：${esc(j.unknown.join("、"))}<br>判定が正しくない可能性があります。責任者に確認してください。</p>`:""}
+  </section>`;
+}
+// ===== 送り状の計算（個数・重量・荷札枚数・容積）=====
+// 容積：ケースの容積(才)×台数の合計
 function calcPack(type,ls){
   const p=packOf[type]||{method:type==="網カゴ"?"固定":"倍率",val:type==="網カゴ"?224:type==="板パレット"?1.7:1,tag:type===BARA?1:2};
-  const unknown=[];
-  const lines=ls.map(l=>{const cs=caseSizeOf(l.row),w=weightOf[cs];if(w==null)unknown.push(`${l.row}行目${cs?`（${cs}）`:""}`);
-    return{row:l.row,qty:+l.qty,caseSize:cs,caseW:(w||0)*(+l.qty)}});
-  const caseSum=lines.reduce((a,l)=>a+l.caseW,0),cases=lines.reduce((a,l)=>a+l.qty,0);
-  // 行ごとに配分（スプレッドシートで合計できるように）
-  if(type===BARA){lines.forEach(l=>{l.count=l.qty;l.weight=l.caseW*p.val;l.tags=l.qty*p.tag})}
-  else{lines.forEach((l,i)=>{l.count=i===0?1:0;l.tags=i===0?p.tag:0;
+  const unknown=[],volUnknown=[];
+  const ln=ls.map(l=>{const cs=caseSizeOf(l.row),w=weightOf[cs],v=volOf[cs];
+    if(w==null)unknown.push(`${l.row}行目${cs?`（${cs}）`:""}`);
+    if(v==null)volUnknown.push(`${l.row}行目${cs?`（${cs}）`:""}`);
+    return{row:l.row,qty:+l.qty,caseSize:cs,caseW:(w||0)*(+l.qty),vol:(v||0)*(+l.qty)}});
+  const cases=ln.reduce((a,l)=>a+l.qty,0);
+  if(type===BARA){ln.forEach(l=>{l.count=l.qty;l.weight=l.caseW*p.val;l.tags=l.qty*p.tag})}
+  else{ln.forEach((l,i)=>{l.count=i===0?1:0;l.tags=i===0?p.tag:0;
     l.weight=p.method==="固定"?(i===0?p.val:0):l.caseW*p.val})}
-  return{lines,count:type===BARA?cases:1,weight:lines.reduce((a,l)=>a+l.weight,0),tags:lines.reduce((a,l)=>a+l.tags,0),unknown}
+  const weight=ln.reduce((a,l)=>a+l.weight,0);
+  // 板パレット：パレットの大きさを含めるため、容積＝パレット重量（切り上げ）×1.7（切り上げ）
+  if(type==="板パレット"){const v=Math.ceil(Math.round(kg(weight)*PALLET_VOL_RATE*1000)/1000);
+    ln.forEach((l,i)=>l.vol=i===0?v:0);volUnknown.length=0}
+  return{lines:ln,count:type===BARA?cases:1,weight,tags:ln.reduce((a,l)=>a+l.tags,0),
+    vol:ln.reduce((a,l)=>a+l.vol,0),unknown,volUnknown}
 }
 const kg=w=>Math.ceil(Math.round(w*1000)/1000);
-function okuriTotal(list){const c=list.reduce((a,p)=>a+p.calc.count,0),w=list.reduce((a,p)=>a+p.calc.weight,0),t=list.reduce((a,p)=>a+p.calc.tags,0);return{count:c,weight:kg(w),tags:t}}
+const sai=v=>Math.round(v*10)/10;
+function okuriTotal(list){const s=k=>list.reduce((a,p)=>a+p.calc[k],0);return{count:s("count"),weight:kg(s("weight")),tags:s("tags"),vol:sai(s("vol"))}}
 const tokens=s=>String(s||"").split(/[・\n、]/).map(x=>x.trim()).filter(Boolean);
 function cond(text){text=String(text||"").trim();if(!text||text==="共通")return true;if(text==="該当なし")return false;
   return text.split(/[・＋+]/).every(p=>p.split(/[／\/]/).some(t=>{t=t.trim();return t.endsWith("以外")?!values.includes(t.slice(0,-2)):values.includes(t)}))}
@@ -240,7 +292,7 @@ function show(input){
   order._no=n;order._juchu=juchuOf[n]||order["受注番号"]||"";values=tokens(order["梱包方法"]);
   const g={};steps.forEach(r=>(g[r["手順番号"]]??=[]).push(r));
   pages=Object.keys(g).sort((a,b)=>a-b).map(k=>({no:k,rows:choose(g[k])})).filter(p=>p.rows.length);
-  lines=linesOf(n);sel={};
+  lines=linesOf(n);sel={};judge=judgePallet();
   shipType="";pallets=[];palSel={};
   idx=-1;done=new Set();checked=new Set();work=null;shared=null;$("top").style.display="none";render();refreshShared();
 }
@@ -321,14 +373,16 @@ async function refreshShared(){
   if(!GAS_URL||!order)return;
   try{shared=await gasGet(order._no)}catch(e){shared={error:true}}
   if(idx===-1)redrawLines();
+  else if(idx===pages.length&&!palBusy)render(true);
 }
 function prepPage(){
   const cs=cases(order["ケース必要枚数"]);
   return header()+`
   <p class="prep-title">作業前の準備・確認</p>
+  ${judgeHtml()}
   <section class="card box shipbox">
     <h3><span class="icon">🚚</span>出荷形態を選択</h3>
-    <div class="tabs big">${SHIP_TYPES.map(s=>`<button class="tab ${shipType===s?"on":""}" data-ship="${esc(s)}" ${work?"disabled":""}>${esc(s)}</button>`).join("")}</div>
+    <div class="tabs big">${SHIP_TYPES.map(s=>`<button class="tab ${shipType===s?"on":""}" data-ship="${esc(s)}" ${work?"disabled":""}>${esc(s)}${judge&&judge.result===s?`<span class="rec">判定：おすすめ</span>`:""}</button>`).join("")}</div>
   </section>
   <div class="grid">
     <section class="card box casebox">
@@ -365,62 +419,70 @@ function stepPage(){
   const nextLabel=!last?"完了して次へ →":needsPallet()?`完了して${palUnit()}まとめへ →`:"✔ 梱包完了";
   return h+`</section><p class="need" id="need"></p><div class="nav"><button class="back" id="prev">← 前の手順</button><button id="next">${nextLabel}</button></div>`;
 }
-// ===== パレットまとめ（板パレット／網カゴのとき、最後に表示）=====
-// 行番をタップ → 台数を選ぶ。パレット（網カゴ）またはバラとして登録。バラとパレットの混在も可
+// ===== パレットまとめ =====
 const lineLabel=l=>l.row==="-"?"指示書全体":`${l.row}行目`;
 const palKey=()=>"palletNo:"+order._no;
 const regId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const isMine=row=>!!work&&work.lines.some(l=>String(l.row)===String(row));
 function nextPalletNo(){
   const local=+localStorage.getItem(palKey())||0,remote=+(shared?.lastPallet)||0,cur=Math.max(0,...pallets.filter(p=>p.no).map(p=>p.no));
   return Math.max(local,remote,cur)+1;
 }
-function palRest(row){const l=work.lines.find(x=>String(x.row)===String(row));
-  const used=pallets.reduce((a,p)=>a+p.lines.filter(x=>String(x.row)===String(row)).reduce((b,x)=>b+(+x.qty||0),0),0);
-  return Math.max((+l?.qty||0)-used,0)}
-function restLines(){return work.lines.filter(l=>palRest(l.row)>0)}
+function regUsed(row){
+  const m=new Map();
+  (shared?.palRegs||[]).forEach(r=>{if(String(normRow(r.row))===String(row))m.set(r.reg+"|"+r.row,+r.qty||0)});
+  pallets.forEach(p=>p.lines.forEach(l=>{if(String(l.row)===String(row))m.set(p.reg+"|"+l.row,+l.qty||0)}));
+  return [...m.values()].reduce((a,b)=>a+b,0);
+}
+function palRest(row){const l=lines.find(x=>String(x.row)===String(row));return Math.max((+l?.qty||0)-regUsed(row),0)}
+function myRest(){return work.lines.filter(l=>palRest(l.row)>0)}
 function palLinesHtml(){
-  return work.lines.map(l=>{const rest=palRest(l.row),on=palSel[l.row]!=null,fin=rest===0,put=(+l.qty||0)-rest,cs=caseSizeOf(l.row);
-    return `<div class="line ${on?"on":""} ${fin?"fin":""}">
-      <button class="lbtn" data-prow="${esc(l.row)}" ${fin||palBusy?"disabled":""}>
+  const vis=lines.filter(l=>palRest(l.row)>0)
+    .sort((a,b)=>(isMine(b.row)-isMine(a.row))||String(a.row).localeCompare(String(b.row),"ja",{numeric:true}));
+  if(!vis.length)return `<p class="ok">✔ この指示書の商品はすべて登録済みです</p>`;
+  return vis.map(l=>{const rest=palRest(l.row),on=palSel[l.row]!=null,cs=caseSizeOf(l.row),s=lineState(l.row);
+    return `<div class="line ${on?"on":""}">
+      <button class="lbtn" data-prow="${esc(l.row)}" ${palBusy?"disabled":""}>
         <span class="lno">${on?"☑":"☐"} ${esc(l.row)}</span>
+        ${isMine(l.row)?`<span class="mine">あなたの担当</span>`:""}
         ${cs?`<span class="lcase">${esc(cs)}</span>`:""}
-        <span class="lqty">登録済 <b>${put}</b> / ${esc(l.qty)}台</span>
-        ${fin?`<span class="ok">✔ 登録完了</span>`:`<span>残り <b>${rest}</b>台</span>`}
+        <span>未登録 <b>${rest}</b> / ${esc(l.qty)}台</span>
+        <span class="lcase">梱包完了 ${s.done}台</span>
       </button>
-      ${on&&!fin?`<div class="tabs qty">${Array.from({length:rest},(_,i)=>i+1).map(q=>`<button class="tab ${palSel[l.row]===q?"on":""}" data-prow="${esc(l.row)}" data-pq="${q}">${q}台</button>`).join("")}</div>`:""}
+      ${on?`<div class="tabs qty">${Array.from({length:rest},(_,i)=>i+1).map(q=>`<button class="tab ${palSel[l.row]===q?"on":""}" data-prow="${esc(l.row)}" data-pq="${q}">${q}台</button>`).join("")}</div>`:""}
     </div>`}).join("");
 }
 function palItemHtml(p,isLast){
   const bara=p.type===BARA;
   return `<div class="pal-done ${bara?"bara":""}"><span class="pno">${bara?"バラ":`No.${p.no}`}</span>
     <span>${p.lines.map(l=>`${esc(lineLabel(l))}×${esc(l.qty)}台`).join("、")}<br>
-    <span class="pw">個数 ${p.calc.count}／重量 ${Math.round(p.calc.weight*10)/10}kg／荷札 ${p.calc.tags}枚</span>
-    ${p.calc.unknown.length?`<br><span class="error">重量不明：${esc(p.calc.unknown.join("、"))}</span>`:""}</span>
+    <span class="pw">個数 <b>${p.calc.count}</b>／重量 <b>${Math.round(p.calc.weight*10)/10}</b>kg／容積 <b>${sai(p.calc.vol)}</b>才／荷札 <b>${p.calc.tags}</b>枚</span>
+    ${p.calc.unknown.length?`<br><span class="error">重量不明：${esc(p.calc.unknown.join("、"))}</span>`:""}
+    ${p.calc.volUnknown.length?`<br><span class="error">容積不明：${esc(p.calc.volUnknown.join("、"))}</span>`:""}</span>
     ${isLast?`<button class="reload" id="pundo">取消</button>`:""}</div>`;
 }
 function palletPage(){
-  const u=palUnit(),rest=restLines(),tot=Object.values(palSel).reduce((a,b)=>a+b,0),t=okuriTotal(pallets);
+  const u=palUnit(),tot=Object.values(palSel).reduce((a,b)=>a+b,0),t=okuriTotal(pallets),any=lines.some(l=>palRest(l.row)>0);
   return header()+`<section class="card">
-    <div class="step-title"><span class="num">📦</span>${esc(u)}まとめ（${esc(shipType)}）</div>
-    <p class="explain">同じ${esc(u)}に載せた行番をタップして台数を選び、「この${esc(u)}で登録」を押してください。ケースのまま出す分は「バラで登録」を押してください。</p>
+    <div class="step-title lh"><span class="num">📦</span>${esc(u)}まとめ（${esc(shipType)}）<button class="reload" id="preload">↻ 最新の状況</button></div>
+    <p class="explain">同じ${esc(u)}に載せた行番をタップして台数を選び、「この${esc(u)}で登録」を押してください。ほかの人が梱包した行番も選べます。ケースのまま出す分は「バラで登録」を押してください。</p>
+    ${shared?.error?`<p class="error">ほかの人の登録状況を取得できませんでした。</p>`:""}
     <div id="plines">${palLinesHtml()}</div>
-    ${rest.length?`<p class="selsum">選択中：<b>${Object.keys(palSel).length}</b>行　合計 <b>${tot}</b>台</p>
+    ${any?`<p class="selsum">選択中：<b>${Object.keys(palSel).length}</b>行　合計 <b>${tot}</b>台</p>
       <div class="regbtns">
         <button class="regbtn" id="preg" ${tot&&!palBusy?"":"disabled"}>${palBusy?"登録中…":`📦 この${esc(u)}で登録`}</button>
         <button class="regbtn bara" id="pbara" ${tot&&!palBusy?"":"disabled"}>${palBusy?"登録中…":"📄 バラで登録"}</button>
-      </div>`
-      :`<p class="ok">✔ すべての商品を登録しました</p>`}
+      </div>`:""}
   </section>
   <section class="card">
-    <h3>登録済み</h3>
+    <h3>この端末で登録した分</h3>
     ${pallets.length?pallets.map((p,i)=>palItemHtml(p,i===pallets.length-1)).join("")
-      +`<p class="selsum">この作業の合計：個数 <b>${t.count}</b>個／重量 <b>${t.weight}</b>kg／荷札 <b>${t.tags}</b>枚</p>`
+      +`<p class="selsum">合計：個数 <b>${t.count}</b>個／重量 <b>${t.weight}</b>kg／容積 <b>${t.vol}</b>才／荷札 <b>${t.tags}</b>枚</p>`
       :`<p class="case-none">まだ登録していません</p>`}
   </section>
   <p class="need" id="need"></p>
   <div class="nav"><button class="back" id="prev">← 前の手順</button><button id="next">✔ 梱包完了</button></div>`;
 }
-// 登録（type：板パレット／網カゴ／バラ出荷）
 async function registerPack(type,ls){
   const calc=calcPack(type,ls),reg=regId(),isBara=type===BARA;
   let no=null;
@@ -438,12 +500,16 @@ async function registerSel(type){
   const ls=Object.entries(palSel).filter(([,q])=>q>0).map(([row,qty])=>({row,qty}));
   if(!ls.length||palBusy)return;
   palBusy=true;render(true);
+  if(GAS_URL){try{shared=await gasGet(order._no)}catch(e){}}
+  const over=ls.filter(l=>l.qty>palRest(l.row));
+  if(over.length){palBusy=false;palSel={};alert(`ほかの人が先に登録したため、台数が足りません：${over.map(l=>l.row+"行目").join("、")}\nもう一度選び直してください。`);render(true);return}
   await registerPack(type,ls);
   palSel={};palBusy=false;render(true);
 }
 async function undoPallet(){
   const p=pallets[pallets.length-1];if(!p||!confirm(`${p.type===BARA?"バラ":"No."+p.no} の登録を取り消しますか？`))return;
   pallets.pop();if(p.no&&+localStorage.getItem(palKey())===p.no)localStorage.setItem(palKey(),p.no-1);
+  if(shared?.palRegs)shared.palRegs=shared.palRegs.filter(r=>r.reg!==p.reg);
   if(GAS_URL&&work.id){try{await gasPost({action:"palletCancel",id:work.id,reg:p.reg,no:order._no})}catch(e){alert("スプレッドシートの取消ができませんでした。責任者に連絡してください。")}}
   render(true);
 }
@@ -452,7 +518,7 @@ function updateNext(){
   let msg="";
   if(idx===-1&&!shipType)msg="出荷形態（バラ出荷／板パレット／網カゴ）を選択してください。";
   else if(idx===-1&&!work&&!Object.values(sel).some(q=>q>0))msg="担当する行番と台数を選択してください。";
-  else if(idx===pages.length&&restLines().length)msg="すべての商品を登録すると完了できます。";
+  else if(idx===pages.length&&myRest().length)msg=`あなたが梱包した行番（${myRest().map(l=>l.row).join("、")}）を登録すると完了できます。`;
   else if(!allChecked())msg="注意事項をすべてチェックすると次へ進めます。";
   nx.disabled=!!msg||palBusy;$("need").textContent=msg;
 }
@@ -469,7 +535,6 @@ async function startWork(){
 async function finishWork(){
   const out=$("result");
   out.innerHTML=`<section class="card finish"><h2>記録中…</h2></section>`;
-  // バラ出荷のときは、担当した全行をバラとして登録
   if(shipType===BARA&&!pallets.length)await registerPack(BARA,work.lines);
   let min=Math.round((Date.now()-work.start)/6000)/10,qty=work.qty||1,st=null,ok=null,saved=false;
   if(GAS_URL&&work.id){
@@ -480,9 +545,9 @@ async function finishWork(){
   out.innerHTML=`<section class="card finish">
     <h2>✔ 梱包お疲れさまでした</h2>
     <p class="res-sub">${work.lines.map(l=>`${esc(lineLabel(l))}×${l.qty}台`).join("、")}　／　出荷形態：<b>${esc(shipType)}</b></p>
-    ${pallets.some(p=>p.no)||pallets.length>1?`<p class="finpal">${pallets.map(p=>`<b>${p.type===BARA?"バラ":esc(p.type==="網カゴ"?"網カゴ":"パレット")+" No."+p.no}</b>：${p.lines.map(l=>`${esc(lineLabel(l))}×${esc(l.qty)}台`).join("、")}`).join("<br>")}</p>`:""}
+    ${pallets.some(p=>p.no)||pallets.length>1?`<p class="finpal">${pallets.map(p=>`<b>${p.type===BARA?"バラ":esc(p.type==="網カゴ"?"網カゴ":"パレット")+" No."+p.no}</b>：${p.lines.map(l=>`${esc(lineLabel(l))}×${esc(l.qty)}台`).join("、")}（容積 ${sai(p.calc.vol)}才）`).join("<br>")}</p>`:""}
     <h3>🏷️ 送り状${ok?"（指示書全体の合計）":"（この作業分）"}　受注番号 ${esc(order._juchu||"不明")}</h3>
-    <div class="okuri"><div><small>個数</small><b>${esc(okuri.count)}</b> 個</div><div><small>重量</small><b>${esc(okuri.weight)}</b> kg</div><div><small>荷札枚数</small><b>${esc(okuri.tags)}</b> 枚</div></div>
+    <div class="okuri"><div><small>個数</small><b>${esc(okuri.count)}</b> 個</div><div><small>重量</small><b>${esc(okuri.weight)}</b> kg</div><div><small>荷札枚数</small><b>${esc(okuri.tags)}</b> 枚</div><div><small>容積（この作業分）</small><b>${esc(t.vol)}</b> 才</div></div>
     ${unk.length?`<p class="error">⚠ 重量マスタにないケースがあります：${esc(unk.join("、"))}<br>重量が少なく計算されています。責任者に連絡してください。</p>`:""}
     ${st?`<p>指示書の状態：<b class="${st.state==="梱包完了"?"ok":"busy"}">${esc(st.state)}</b>（完了 ${esc(st.done)} / ${esc(st.total)}台）</p>`:""}
     <p class="res-sub">合計 ${esc(qty)}台　／　作業時間 ${esc(min)}分　／　1台あたり <b>${esc(per)}</b> 分</p>
@@ -511,6 +576,7 @@ function render(keepScroll){
   if($("pbara"))$("pbara").onclick=()=>registerSel(BARA);
   if($("pundo"))$("pundo").onclick=undoPallet;
   if($("reload"))$("reload").onclick=refreshShared;
+  if($("preload"))$("preload").onclick=refreshShared;
   if(idx===-1)redrawLines();
   updateNext();
   $("prev").onclick=()=>{if(palBusy)return;if(idx===-1){if(work&&!confirm("作業を中止して番号入力に戻りますか？"))return;reset()}else{idx--;render()}};
@@ -519,10 +585,10 @@ function render(keepScroll){
     if(idx===-1&&!work){$("next").disabled=true;await startWork()}
     done.add(idx);
     if(idx<pages.length-1){idx++;render()}
-    else if(idx===pages.length-1&&needsPallet()){idx=pages.length;render()}
+    else if(idx===pages.length-1&&needsPallet()){idx=pages.length;palSel={};render();refreshShared()}
     else finishWork()};
 }
-function reset(){scanMsg("");$("result").innerHTML="";$("number").value="";$("top").style.display="";order=null;work=null;shared=null;sel={};checked=new Set();shipType="";pallets=[];palSel={};palBusy=false;window.scrollTo(0,0)}
+function reset(){scanMsg("");$("result").innerHTML="";$("number").value="";$("top").style.display="";order=null;work=null;shared=null;sel={};checked=new Set();shipType="";pallets=[];palSel={};palBusy=false;judge=null;window.scrollTo(0,0)}
 $("lookup").onclick=()=>show($("number").value);
 $("number").onkeydown=e=>{if(e.key==="Enter")show(e.target.value)};
 $("wchange").onclick=changeWorker;
