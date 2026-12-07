@@ -162,7 +162,9 @@ const GAS_URL="https://script.google.com/macros/s/AKfycbzY7nZM37Rv0ZC1eQMjneANP7
 
 // ===== 板パレットの基準（板パレット基準一覧.pdf）=====
 const PALLET_KG=120;            // 合計重量（重量マスタの重量×数量）が120kg以上なら板パレット
-const PALLET_VOL_RATE=1.7;      // 板パレットの容積＝パレット重量×1.7
+// 板パレットの容積（才）＝ パレット重量 × 1.7（切り上げ） ÷ 8（切り上げ）　例：167kg×1.7＝284 → 284÷8＝35.5 → 36才
+const PALLET_VOL_RATE=1.7;
+const PALLET_VOL_DIV=8;
 const STACK3=["A-1","D-2","D-3","E-3","P-3","Y-2","G-9","G-10"];   // 板パレットにする場合は3段まで
 
 let members=[],lineRows=[];
@@ -247,6 +249,7 @@ function judgeHtml(){
 }
 // ===== 送り状の計算（個数・重量・荷札枚数・容積）=====
 const kg=w=>Math.ceil(Math.round(w*1000)/1000);
+const up=x=>Math.ceil(Math.round(x*1000)/1000);
 const sai=v=>Math.round(v*10)/10;
 function calcPack(type,ls){
   const p=packOf[type]||{method:type==="網カゴ"?"固定":"倍率",val:type==="網カゴ"?224:type==="板パレット"?1.7:1,tag:type===BARA?1:2};
@@ -260,8 +263,8 @@ function calcPack(type,ls){
   else{ln.forEach((l,i)=>{l.count=i===0?1:0;l.tags=i===0?p.tag:0;
     l.weight=p.method==="固定"?(i===0?p.val:0):l.caseW*p.val})}
   const weight=ln.reduce((a,l)=>a+l.weight,0);
-  // 板パレット：容積＝パレット重量（切り上げ）×1.7（切り上げ）
-  if(type==="板パレット"){const v=Math.ceil(Math.round(kg(weight)*PALLET_VOL_RATE*1000)/1000);
+  // 板パレット：容積＝パレット重量（切り上げ）×1.7（切り上げ）÷8（切り上げ）
+  if(type==="板パレット"){const v=up(up(kg(weight)*PALLET_VOL_RATE)/PALLET_VOL_DIV);
     ln.forEach((l,i)=>l.vol=i===0?v:0);volUnknown.length=0}
   return{lines:ln,count:type===BARA?cases:1,weight,tags:ln.reduce((a,l)=>a+l.tags,0),
     vol:ln.reduce((a,l)=>a+l.vol,0),unknown,volUnknown}
@@ -445,7 +448,7 @@ function palLinesHtml(){
   const vis=lines.filter(l=>palRest(l.row)>0)
     .sort((a,b)=>(isMine(b.row)-isMine(a.row))||String(a.row).localeCompare(String(b.row),"ja",{numeric:true}));
   if(!vis.length)return `<p class="ok">✔ この指示書の商品はすべて登録済みです</p>`;
-  return vis.map(l=>{const rest=palRest(l.row),on=palSel[l.row]!=null,cs=caseSizeOf(l.row),s=lineState(l.row),up=unpacked(l.row);
+  return vis.map(l=>{const rest=palRest(l.row),on=palSel[l.row]!=null,cs=caseSizeOf(l.row),s=lineState(l.row),u=unpacked(l.row);
     return `<div class="line ${on?"on":""}">
       <button class="lbtn" data-prow="${esc(l.row)}" ${palBusy?"disabled":""}>
         <span class="lno">${on?"☑":"☐"} ${esc(l.row)}</span>
@@ -453,7 +456,7 @@ function palLinesHtml(){
         ${cs?`<span class="lcase">${esc(cs)}</span>`:""}
         <span>未登録 <b>${rest}</b> / ${esc(l.qty)}台</span>
         <span class="lcase">梱包完了 ${s.done}台</span>
-        ${up>0?`<span class="busy">未梱包 ${up}台（登録するとあなたの梱包完了になります）</span>`:""}
+        ${u>0?`<span class="busy">未梱包 ${u}台（登録するとあなたの梱包完了になります）</span>`:""}
       </button>
       ${on?`<div class="tabs qty">${Array.from({length:rest},(_,i)=>i+1).map(q=>`<button class="tab ${palSel[l.row]===q?"on":""}" data-prow="${esc(l.row)}" data-pq="${q}">${q}台</button>`).join("")}</div>`:""}
     </div>`}).join("");
@@ -533,7 +536,6 @@ async function undoPallet(){
   pallets.pop();if(p.no&&+localStorage.getItem(palKey())===p.no)localStorage.setItem(palKey(),p.no-1);
   if(shared?.palRegs)shared.palRegs=shared.palRegs.filter(r=>r.reg!==p.reg);
   if(GAS_URL&&work.id){try{await gasPost({action:"palletCancel",id:work.id,reg:p.reg,no:order._no})}catch(e){alert("スプレッドシートの取消ができませんでした。責任者に連絡してください。")}}
-  // 登録で追加した梱包完了分も取り消す
   if(p.added?.length){
     p.added.forEach(a=>{const w=work.lines.find(x=>String(x.row)===String(a.row));if(w)w.qty-=a.qty});
     work.lines=work.lines.filter(x=>x.qty>0);work.qty-=p.added.reduce((s,a)=>s+a.qty,0);
