@@ -154,16 +154,15 @@ const STEPS_CSV_URL ="https://docs.google.com/spreadsheets/d/e/2PACX-1vS-x0hZp_e
 const MEMBERS_CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vS-x0hZp_eDL4O40nNsJxQac-69H3PUDNxphv-xR5bT1uG4TaGIg6Db_tXqRSNaA-5zSgeqDq3oXUDW/pub?gid=934164460&single=true&output=csv"; // 梱包担当者タブ
 const LINES_CSV_URL  ="https://docs.google.com/spreadsheets/d/e/2PACX-1vS-x0hZp_eDL4O40nNsJxQac-69H3PUDNxphv-xR5bT1uG4TaGIg6Db_tXqRSNaA-5zSgeqDq3oXUDW/pub?gid=888252519&single=true&output=csv"; // 行番タブ
 // ----- ケースサイズマスタ -----
-const CASEDATA_CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vTvQU9oZIOI1QlYy26KMcbOpJw0UFMHxZ7V24-jBICv7EF9HRxs70z_DLQvYxglO5LqMB27fe4AIZQl/pub?output=csv"; // シート1（出荷指示番号／受注番号／受注行番号／ケースサイズ）
+const CASEDATA_CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vTvQU9oZIOI1QlYy26KMcbOpJw0UFMHxZ7V24-jBICv7EF9HRxs70z_DLQvYxglO5LqMB27fe4AIZQl/pub?output=csv"; // シート1
 const WEIGHT_CSV_URL  ="https://docs.google.com/spreadsheets/d/e/2PACX-1vTvQU9oZIOI1QlYy26KMcbOpJw0UFMHxZ7V24-jBICv7EF9HRxs70z_DLQvYxglO5LqMB27fe4AIZQl/pub?gid=1286411649&single=true&output=csv"; // 重量マスタ（A ケースサイズ／B 重量(kg)／C 容積(才)）
 const PACK_CSV_URL    ="https://docs.google.com/spreadsheets/d/e/2PACX-1vTvQU9oZIOI1QlYy26KMcbOpJw0UFMHxZ7V24-jBICv7EF9HRxs70z_DLQvYxglO5LqMB27fe4AIZQl/pub?gid=1853461614&single=true&output=csv"; // 荷姿マスタ
 // ===== 作業記録用 Apps Script のウェブアプリ URL =====
 const GAS_URL="https://script.google.com/macros/s/AKfycbzY7nZM37Rv0ZC1eQMjneANP7wcMv0h7-T8wGKfJzYZjPQIc-_Ou3JmSg0p8xiykoY9/exec";
 
 // ===== 板パレットの基準（板パレット基準一覧.pdf）=====
-// 合計重量（重量マスタの重量×出荷数量）が120kg以上なら板パレット
-const PALLET_KG=120;
-const PALLET_VOL_RATE=1.7;   // 板パレットの容積＝パレット重量×1.7
+const PALLET_KG=120;            // 合計重量（重量マスタの重量×数量）が120kg以上なら板パレット
+const PALLET_VOL_RATE=1.7;      // 板パレットの容積＝パレット重量×1.7
 const STACK3=["A-1","D-2","D-3","E-3","P-3","Y-2","G-9","G-10"];   // 板パレットにする場合は3段まで
 
 let members=[],lineRows=[];
@@ -209,7 +208,6 @@ async function loadMasters(){
       const row=normRow(r[cRow]),cs=normCase(r[cCase]);
       if(row&&cs)(caseOf[no]??={})[row]=cs;
       if(r[cJ]&&!juchuOf[no])juchuOf[no]=String(r[cJ]).trim()})}catch(e){caseOf={};juchuOf={}}
-  // 重量マスタ：A ケースサイズ／B 重量(kg)／C 容積(才)。見出しに「容積」「才」があればその列を使う
   try{weightOf={};volOf={};
     const rows=csvRows(await loadText(WEIGHT_CSV_URL)),h=(rows.shift()||[]).map(x=>x.trim());
     let cV=h.findIndex(x=>/容積|才/.test(x));if(cV<0)cV=2;
@@ -224,7 +222,7 @@ async function init(){
   catch(e){$("result").innerHTML='<p class="error">データを読み込めませんでした。通信状態を確認してください。</p>'}
 }
 function caseSizeOf(row){return (caseOf[order._no]||{})[normRow(row)]||""}
-// ===== 板パレット判定（指示書全体・重量マスタの重量で計算）=====
+// ===== 板パレット判定（重量マスタの重量で計算）=====
 function judgePallet(){
   const unknown=[],by={};let total=0;
   lines.forEach(l=>{const cs=caseSizeOf(l.row),w=cs?weightOf[cs]:undefined;
@@ -248,7 +246,8 @@ function judgeHtml(){
   </section>`;
 }
 // ===== 送り状の計算（個数・重量・荷札枚数・容積）=====
-// 容積：ケースの容積(才)×台数の合計
+const kg=w=>Math.ceil(Math.round(w*1000)/1000);
+const sai=v=>Math.round(v*10)/10;
 function calcPack(type,ls){
   const p=packOf[type]||{method:type==="網カゴ"?"固定":"倍率",val:type==="網カゴ"?224:type==="板パレット"?1.7:1,tag:type===BARA?1:2};
   const unknown=[],volUnknown=[];
@@ -261,14 +260,12 @@ function calcPack(type,ls){
   else{ln.forEach((l,i)=>{l.count=i===0?1:0;l.tags=i===0?p.tag:0;
     l.weight=p.method==="固定"?(i===0?p.val:0):l.caseW*p.val})}
   const weight=ln.reduce((a,l)=>a+l.weight,0);
-  // 板パレット：パレットの大きさを含めるため、容積＝パレット重量（切り上げ）×1.7（切り上げ）
+  // 板パレット：容積＝パレット重量（切り上げ）×1.7（切り上げ）
   if(type==="板パレット"){const v=Math.ceil(Math.round(kg(weight)*PALLET_VOL_RATE*1000)/1000);
     ln.forEach((l,i)=>l.vol=i===0?v:0);volUnknown.length=0}
   return{lines:ln,count:type===BARA?cases:1,weight,tags:ln.reduce((a,l)=>a+l.tags,0),
     vol:ln.reduce((a,l)=>a+l.vol,0),unknown,volUnknown}
 }
-const kg=w=>Math.ceil(Math.round(w*1000)/1000);
-const sai=v=>Math.round(v*10)/10;
 function okuriTotal(list){const s=k=>list.reduce((a,p)=>a+p.calc[k],0);return{count:s("count"),weight:kg(s("weight")),tags:s("tags"),vol:sai(s("vol"))}}
 const tokens=s=>String(s||"").split(/[・\n、]/).map(x=>x.trim()).filter(Boolean);
 function cond(text){text=String(text||"").trim();if(!text||text==="共通")return true;if(text==="該当なし")return false;
@@ -331,7 +328,7 @@ function linesOf(n){
   return a.length?a:[{row:"-",qty:+order["受注数"]||1,none:true}];
 }
 function lineState(row){
-  const ws=(shared?.works||[]).filter(w=>String(w.row)===String(row));
+  const ws=(shared?.works||[]).filter(w=>String(normRow(w.row))===String(row));
   return{done:ws.filter(w=>w.state==="完了").reduce((a,w)=>a+(+w.qty||0),0),
          busy:ws.filter(w=>w.state==="作業中").map(w=>`${w.worker}（${w.qty}台）`)};
 }
@@ -435,12 +432,20 @@ function regUsed(row){
   return [...m.values()].reduce((a,b)=>a+b,0);
 }
 function palRest(row){const l=lines.find(x=>String(x.row)===String(row));return Math.max((+l?.qty||0)-regUsed(row),0)}
+// まだだれも梱包していない台数（指示数から 完了＋作業中 を差し引く）
+function unpacked(row){
+  const l=lines.find(x=>String(x.row)===String(row));
+  let acc;
+  if(shared&&!shared.error)acc=(shared.works||[]).filter(w=>String(normRow(w.row))===String(row)).reduce((a,w)=>a+(+w.qty||0),0);
+  else acc=(work?.lines||[]).filter(x=>String(x.row)===String(row)).reduce((a,x)=>a+(+x.qty||0),0);
+  return Math.max((+l?.qty||0)-acc,0);
+}
 function myRest(){return work.lines.filter(l=>palRest(l.row)>0)}
 function palLinesHtml(){
   const vis=lines.filter(l=>palRest(l.row)>0)
     .sort((a,b)=>(isMine(b.row)-isMine(a.row))||String(a.row).localeCompare(String(b.row),"ja",{numeric:true}));
   if(!vis.length)return `<p class="ok">✔ この指示書の商品はすべて登録済みです</p>`;
-  return vis.map(l=>{const rest=palRest(l.row),on=palSel[l.row]!=null,cs=caseSizeOf(l.row),s=lineState(l.row);
+  return vis.map(l=>{const rest=palRest(l.row),on=palSel[l.row]!=null,cs=caseSizeOf(l.row),s=lineState(l.row),up=unpacked(l.row);
     return `<div class="line ${on?"on":""}">
       <button class="lbtn" data-prow="${esc(l.row)}" ${palBusy?"disabled":""}>
         <span class="lno">${on?"☑":"☐"} ${esc(l.row)}</span>
@@ -448,6 +453,7 @@ function palLinesHtml(){
         ${cs?`<span class="lcase">${esc(cs)}</span>`:""}
         <span>未登録 <b>${rest}</b> / ${esc(l.qty)}台</span>
         <span class="lcase">梱包完了 ${s.done}台</span>
+        ${up>0?`<span class="busy">未梱包 ${up}台（登録するとあなたの梱包完了になります）</span>`:""}
       </button>
       ${on?`<div class="tabs qty">${Array.from({length:rest},(_,i)=>i+1).map(q=>`<button class="tab ${palSel[l.row]===q?"on":""}" data-prow="${esc(l.row)}" data-pq="${q}">${q}台</button>`).join("")}</div>`:""}
     </div>`}).join("");
@@ -457,6 +463,7 @@ function palItemHtml(p,isLast){
   return `<div class="pal-done ${bara?"bara":""}"><span class="pno">${bara?"バラ":`No.${p.no}`}</span>
     <span>${p.lines.map(l=>`${esc(lineLabel(l))}×${esc(l.qty)}台`).join("、")}<br>
     <span class="pw">個数 <b>${p.calc.count}</b>／重量 <b>${Math.round(p.calc.weight*10)/10}</b>kg／容積 <b>${sai(p.calc.vol)}</b>才／荷札 <b>${p.calc.tags}</b>枚</span>
+    ${p.added?.length?`<br><span class="pw">梱包完了に追加：${p.added.map(a=>`${esc(a.row)}行目×${a.qty}台`).join("、")}</span>`:""}
     ${p.calc.unknown.length?`<br><span class="error">重量不明：${esc(p.calc.unknown.join("、"))}</span>`:""}
     ${p.calc.volUnknown.length?`<br><span class="error">容積不明：${esc(p.calc.volUnknown.join("、"))}</span>`:""}</span>
     ${isLast?`<button class="reload" id="pundo">取消</button>`:""}</div>`;
@@ -465,7 +472,7 @@ function palletPage(){
   const u=palUnit(),tot=Object.values(palSel).reduce((a,b)=>a+b,0),t=okuriTotal(pallets),any=lines.some(l=>palRest(l.row)>0);
   return header()+`<section class="card">
     <div class="step-title lh"><span class="num">📦</span>${esc(u)}まとめ（${esc(shipType)}）<button class="reload" id="preload">↻ 最新の状況</button></div>
-    <p class="explain">同じ${esc(u)}に載せた行番をタップして台数を選び、「この${esc(u)}で登録」を押してください。ほかの人が梱包した行番も選べます。ケースのまま出す分は「バラで登録」を押してください。</p>
+    <p class="explain">同じ${esc(u)}に載せた行番をタップして台数を選び、「この${esc(u)}で登録」を押してください。ほかの行番も選べます。まだ梱包されていない商品を登録すると、その分もあなたの梱包完了になります。ケースのまま出す分は「バラで登録」を押してください。</p>
     ${shared?.error?`<p class="error">ほかの人の登録状況を取得できませんでした。</p>`:""}
     <div id="plines">${palLinesHtml()}</div>
     ${any?`<p class="selsum">選択中：<b>${Object.keys(palSel).length}</b>行　合計 <b>${tot}</b>台</p>
@@ -494,7 +501,19 @@ async function registerPack(type,ls){
   }
   if(!isBara&&!no)no=nextPalletNo();
   if(!isBara)localStorage.setItem(palKey(),Math.max(no,+localStorage.getItem(palKey())||0));
-  pallets.push({no:isBara?null:no,type,reg,lines:ls,calc});
+  const p={no:isBara?null:no,type,reg,lines:ls,calc};
+  pallets.push(p);return p;
+}
+// 未梱包の商品をパレット（バラ）に登録したときは、その分も自分の梱包完了として記録する
+async function addUnpacked(ls){
+  const add=ls.map(l=>({row:l.row,qty:Math.min(+l.qty,unpacked(l.row))})).filter(l=>l.qty>0);
+  if(!add.length)return[];
+  const reg=regId();
+  add.forEach(a=>{const w=work.lines.find(x=>String(x.row)===String(a.row));if(w)w.qty+=a.qty;else work.lines.push({row:a.row,qty:a.qty})});
+  work.qty+=add.reduce((s,a)=>s+a.qty,0);
+  if(shared&&!shared.error)add.forEach(a=>shared.works.push({row:a.row,qty:a.qty,worker,state:"作業中"}));
+  if(GAS_URL&&work.id){try{await gasPost({action:"addLines",id:work.id,no:order._no,reg,lines:add,worker,type:shipType})}catch(e){alert("梱包実績の追加を記録できませんでした。責任者に連絡してください。")}}
+  return add.map(a=>({...a,reg}));
 }
 async function registerSel(type){
   const ls=Object.entries(palSel).filter(([,q])=>q>0).map(([row,qty])=>({row,qty}));
@@ -503,15 +522,25 @@ async function registerSel(type){
   if(GAS_URL){try{shared=await gasGet(order._no)}catch(e){}}
   const over=ls.filter(l=>l.qty>palRest(l.row));
   if(over.length){palBusy=false;palSel={};alert(`ほかの人が先に登録したため、台数が足りません：${over.map(l=>l.row+"行目").join("、")}\nもう一度選び直してください。`);render(true);return}
-  await registerPack(type,ls);
+  const added=await addUnpacked(ls);
+  const p=await registerPack(type,ls);
+  if(added.length)p.added=added;
   palSel={};palBusy=false;render(true);
 }
 async function undoPallet(){
   const p=pallets[pallets.length-1];if(!p||!confirm(`${p.type===BARA?"バラ":"No."+p.no} の登録を取り消しますか？`))return;
+  palBusy=true;
   pallets.pop();if(p.no&&+localStorage.getItem(palKey())===p.no)localStorage.setItem(palKey(),p.no-1);
   if(shared?.palRegs)shared.palRegs=shared.palRegs.filter(r=>r.reg!==p.reg);
   if(GAS_URL&&work.id){try{await gasPost({action:"palletCancel",id:work.id,reg:p.reg,no:order._no})}catch(e){alert("スプレッドシートの取消ができませんでした。責任者に連絡してください。")}}
-  render(true);
+  // 登録で追加した梱包完了分も取り消す
+  if(p.added?.length){
+    p.added.forEach(a=>{const w=work.lines.find(x=>String(x.row)===String(a.row));if(w)w.qty-=a.qty});
+    work.lines=work.lines.filter(x=>x.qty>0);work.qty-=p.added.reduce((s,a)=>s+a.qty,0);
+    if(GAS_URL&&work.id){try{await gasPost({action:"removeLines",id:work.id,no:order._no,reg:p.added[0].reg})}catch(e){}}
+  }
+  if(GAS_URL){try{shared=await gasGet(order._no)}catch(e){}}
+  palBusy=false;render(true);
 }
 function updateNext(){
   const nx=$("next");if(!nx)return;
