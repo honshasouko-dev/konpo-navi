@@ -21,6 +21,12 @@ button{cursor:pointer;border:0;border-radius:10px;font-weight:bold;font-family:i
 .scanbtns .scan{flex:2}
 .scan.photo-btn{flex:1;background:#5a6d86}
 #scanmsg{text-align:center;font-weight:bold;color:var(--navy);margin:6px 0 0;min-height:1em}
+/* 読み込み状況 */
+#loadbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:15px;font-weight:bold}
+#loadbar.ing{background:#fff4e5;color:var(--orange);border:2px solid var(--orange)}
+#loadbar.ok{background:#e8f5e9;color:var(--green);border:2px solid var(--green)}
+#loadbar.ng{background:#fff1f1;color:var(--red);border:2px solid var(--red)}
+#loadbar button{background:#fff;color:var(--navy);border:2px solid var(--navy);padding:6px 12px;font-size:14px;margin-left:auto}
 .card{background:#fff;border:1px solid #dce4f0;border-radius:12px;padding:16px 20px;margin:12px 0}
 .error{color:var(--red);font-weight:bold}
 .tag{display:inline-block;background:#e5eeff;color:var(--navy);border-radius:6px;padding:4px 10px;margin:3px 6px 3px 0;font-size:15px;font-weight:bold}
@@ -130,6 +136,7 @@ button{cursor:pointer;border:0;border-radius:10px;font-weight:bold;font-family:i
 <body>
 <header>梱包ナビ</header>
 <main>
+  <div id="loadbar" class="ing"><span id="loadmsg">データを読み込んでいます…</span><button id="reloadData" type="button">↻ 読み込み直す</button></div>
   <div class="wbar">👷 担当：<b id="wname"></b><button class="reload" id="wchange">変更</button></div>
   <div id="top">
     <div class="scanbtns">
@@ -160,12 +167,16 @@ const PACK_CSV_URL    ="https://docs.google.com/spreadsheets/d/e/2PACX-1vTvQU9oZ
 // ===== 作業記録用 Apps Script のウェブアプリ URL =====
 const GAS_URL="https://script.google.com/macros/s/AKfycbzY7nZM37Rv0ZC1eQMjneANP7wcMv0h7-T8wGKfJzYZjPQIc-_Ou3JmSg0p8xiykoY9/exec";
 
+// ===== 読み込みの設定 =====
+const FETCH_TIMEOUT_MS=25000;   // 1つのデータを待つ最大時間（これを過ぎたらやり直す）
+const RETRY_MAX=3;              // 自動でやり直す回数
+
 // ===== 板パレットの基準（板パレット基準一覧.pdf）=====
-const PALLET_KG=120;            // 合計重量（重量マスタの重量×数量）が120kg以上なら板パレット
+const PALLET_KG=120;
 // 板パレットの容積（才）＝ パレット重量 × 1.7（切り上げ） ÷ 8（切り上げ）　例：167kg×1.7＝284 → 284÷8＝35.5 → 36才
 const PALLET_VOL_RATE=1.7;
 const PALLET_VOL_DIV=8;
-const STACK3=["A-1","D-2","D-3","E-3","P-3","Y-2","G-9","G-10"];   // 板パレットにする場合は3段まで
+const STACK3=["A-1","D-2","D-3","E-3","P-3","Y-2","G-9","G-10"];
 
 let members=[],lineRows=[];
 const SHORT={1:"確認",2:"ラベル",3:"ケース",4:"QR照合",5:"緩衝材"};
@@ -176,6 +187,7 @@ const needsPallet=()=>shipType==="板パレット"||shipType==="網カゴ";
 const palUnit=()=>shipType==="網カゴ"?"網カゴ":"パレット";
 let caseOf={},juchuOf={},weightOf={},volOf={},packOf={};
 let orders=[],steps=[],loaded=false,scanner=null;
+let linesLoaded=false,mastersLoaded=false,loading=false,waitingNo=null;
 let order=null,values=[],pages=[],idx=0,done=new Set(),judge=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -190,41 +202,79 @@ function parseCSV(text){
   const rows=csvRows(text),head=(rows.shift()||[]).map(h=>h.trim());
   return rows.filter(r=>r.some(x=>x.trim())).map(r=>Object.fromEntries(head.map((h,i)=>[h,(r[i]||"").trim()])));
 }
-async function loadText(url){const r=await fetch(url+(url.includes("?")?"&":"?")+"_="+Date.now(),{cache:"no-store"});if(!r.ok)throw Error(r.status);return r.text()}
-async function load(url){return parseCSV(await loadText(url))}
-async function loadMembers(){try{members=parseCSV(await loadText(MEMBERS_CSV_URL)).map(r=>r["氏名"]).filter(Boolean)}catch(e){members=[]}}
+// 時間切れ付きの読み込み（反応がないまま待ち続けないようにする）
+async function loadText(url){
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),FETCH_TIMEOUT_MS);
+  try{const r=await fetch(url+(url.includes("?")?"&":"?")+"_="+Date.now(),{cache:"no-store",signal:ctl.signal});
+    if(!r.ok)throw Error("HTTP "+r.status);
+    const txt=await r.text();
+    if(/^\s*<(!doctype|html)/i.test(txt))throw Error("公開されていません");
+    return txt}
+  finally{clearTimeout(t)}
+}
+async function withRetry(fn,name){
+  let err;for(let i=1;i<=RETRY_MAX;i++){
+    try{return await fn()}catch(e){err=e;setLoad("ing",`${name}の読み込みをやり直しています…（${i}/${RETRY_MAX}）`);await new Promise(r=>setTimeout(r,1500*i))}}
+  throw Error(`${name}：${err&&err.name==="AbortError"?"時間切れ":(err&&err.message)||"失敗"}`);
+}
+async function load(url,name){return parseCSV(await withRetry(()=>loadText(url),name))}
+async function loadMembers(){try{members=parseCSV(await withRetry(()=>loadText(MEMBERS_CSV_URL),"担当者名簿")).map(r=>r["氏名"]).filter(Boolean)}catch(e){members=[]}}
 const normRow=v=>{const s=String(v||"").trim();return /^\d{1,2}$/.test(s)?s.padStart(3,"0"):s};
 const normCase=s=>String(s||"").trim().toUpperCase().replace(/[－ー―‐]/g,"-").replace(/\s/g,"");
 const colIdx=(h,names,def)=>{for(const n of names){const i=h.indexOf(n);if(i>=0)return i}return def};
 const num=s=>{const n=parseFloat(String(s||"").replace(/[^\d.]/g,""));return isNaN(n)?null:n};
 async function loadLines(){try{
-  const rows=csvRows(await loadText(LINES_CSV_URL)),h=(rows.shift()||[]).map(x=>x.trim());
+  const rows=csvRows(await withRetry(()=>loadText(LINES_CSV_URL),"行番データ")),h=(rows.shift()||[]).map(x=>x.trim());
   const cNo=colIdx(h,["出荷指示番号"],0),cRow=colIdx(h,["行番"],1),cQty=colIdx(h,["台数","受注数"],2);
   lineRows=rows.map(r=>({no:String(r[cNo]||"").replace(/\D/g,""),qty:String(r[cQty]||"").replace(/[^\d.]/g,""),row:normRow(r[cRow])}))
-    .filter(r=>r.no&&r.row)}catch(e){lineRows=[]}}
+    .filter(r=>r.no&&r.row);linesLoaded=true}catch(e){lineRows=[];linesLoaded=false;loadErrors.push(e.message)}}
 async function loadMasters(){
-  try{const rows=csvRows(await loadText(CASEDATA_CSV_URL)),h=(rows.shift()||[]).map(x=>x.trim());
-    const cNo=colIdx(h,["出荷指示番号"],1),cJ=colIdx(h,["受注番号"],2),cRow=colIdx(h,["受注行番号"],45),cCase=colIdx(h,["ケースサイズ"],55);
-    caseOf={};juchuOf={};
-    rows.forEach(r=>{const no=String(r[cNo]||"").replace(/\D/g,"");if(!no)return;
-      const row=normRow(r[cRow]),cs=normCase(r[cCase]);
-      if(row&&cs)(caseOf[no]??={})[row]=cs;
-      if(r[cJ]&&!juchuOf[no])juchuOf[no]=String(r[cJ]).trim()})}catch(e){caseOf={};juchuOf={}}
-  try{weightOf={};volOf={};
-    const rows=csvRows(await loadText(WEIGHT_CSV_URL)),h=(rows.shift()||[]).map(x=>x.trim());
-    let cV=h.findIndex(x=>/容積|才/.test(x));if(cV<0)cV=2;
-    rows.forEach(r=>{const k=normCase(r[0]);if(!k)return;
-      const w=num(r[1]);if(w!=null)weightOf[k]=w;
-      const v=num(r[cV]);if(v!=null)volOf[k]=v})}catch(e){weightOf={};volOf={}}
-  try{packOf={};csvRows(await loadText(PACK_CSV_URL)).slice(1).forEach(r=>{const k=String(r[0]||"").trim();if(k)packOf[k]={method:String(r[1]||"").trim(),val:parseFloat(r[2])||0,tag:parseFloat(r[3])||1}})}catch(e){packOf={}}
+  const errs=[];
+  await Promise.all([
+    (async()=>{try{const rows=csvRows(await withRetry(()=>loadText(CASEDATA_CSV_URL),"ケースサイズ")),h=(rows.shift()||[]).map(x=>x.trim());
+      const cNo=colIdx(h,["出荷指示番号"],1),cJ=colIdx(h,["受注番号"],2),cRow=colIdx(h,["受注行番号"],45),cCase=colIdx(h,["ケースサイズ"],55);
+      const co={},jo={};
+      rows.forEach(r=>{const no=String(r[cNo]||"").replace(/\D/g,"");if(!no)return;
+        const row=normRow(r[cRow]),cs=normCase(r[cCase]);
+        if(row&&cs)(co[no]??={})[row]=cs;
+        if(r[cJ]&&!jo[no])jo[no]=String(r[cJ]).trim()});
+      caseOf=co;juchuOf=jo}catch(e){errs.push(e.message)}})(),
+    (async()=>{try{const rows=csvRows(await withRetry(()=>loadText(WEIGHT_CSV_URL),"重量マスタ")),h=(rows.shift()||[]).map(x=>x.trim());
+      let cV=h.findIndex(x=>/容積|才/.test(x));if(cV<0)cV=2;
+      const wo={},vo={};
+      rows.forEach(r=>{const k=normCase(r[0]);if(!k)return;
+        const w=num(r[1]);if(w!=null)wo[k]=w;const v=num(r[cV]);if(v!=null)vo[k]=v});
+      weightOf=wo;volOf=vo}catch(e){errs.push(e.message)}})(),
+    (async()=>{try{const po={};csvRows(await withRetry(()=>loadText(PACK_CSV_URL),"荷姿マスタ")).slice(1).forEach(r=>{const k=String(r[0]||"").trim();if(k)po[k]={method:String(r[1]||"").trim(),val:parseFloat(r[2])||0,tag:parseFloat(r[3])||1}});packOf=po}catch(e){errs.push(e.message)}})()
+  ]);
+  mastersLoaded=!errs.length;loadErrors.push(...errs);
 }
-async function init(){
-  await loadMembers();showWorker();
-  try{[orders,steps]=await Promise.all([load(ORDERS_CSV_URL),load(STEPS_CSV_URL),loadLines(),loadMasters()]);loaded=true}
-  catch(e){$("result").innerHTML='<p class="error">データを読み込めませんでした。通信状態を確認してください。</p>'}
+let loadErrors=[];
+function setLoad(cls,msg){const b=$("loadbar");b.className=cls;$("loadmsg").textContent=msg;b.style.display=""}
+// 読み込み：指示書・手順・行番がそろえば使える。マスタ（重量など）はあとから届いても反映する
+async function loadAll(){
+  if(loading)return;loading=true;loadErrors=[];
+  setLoad("ing","データを読み込んでいます…");
+  if(!members.length)loadMembers().then(()=>{if(!worker)showWorker()});
+  const masterP=loadMasters();
+  try{
+    const [o,s]=await Promise.all([load(ORDERS_CSV_URL,"指示書データ"),load(STEPS_CSV_URL,"梱包手順"),loadLines()]);
+    orders=o;steps=s;loaded=true;
+  }catch(e){
+    loading=false;
+    setLoad("ng",`読み込めませんでした（${e.message}）。通信を確認して「読み込み直す」を押してください。`);
+    if(waitingNo)$("result").innerHTML=`<p class="error">データを読み込めなかったため、指示書を表示できません。<br>「↻ 読み込み直す」を押してください。</p>`;
+    return;
+  }
+  setLoad("ing",`指示書 ${orders.length}件・手順 ${steps.length}件 を読み込みました。重量データを読み込んでいます…`);
+  if(waitingNo){const n=waitingNo;waitingNo=null;show(n)}
+  await masterP;loading=false;
+  if(order&&idx===-1&&!work){judge=judgePallet();order._juchu=juchuOf[order._no]||order._juchu;render(true)}
+  if(loadErrors.length)setLoad("ng",`一部のデータを読み込めませんでした：${loadErrors.join("／")}（重量・荷札の計算が正しくない可能性があります）`);
+  else{setLoad("ok",`✔ 読み込み完了（指示書 ${orders.length}件）`);setTimeout(()=>{if($("loadbar").className==="ok")$("loadbar").style.display="none"},4000)}
 }
 function caseSizeOf(row){return (caseOf[order._no]||{})[normRow(row)]||""}
-// ===== 板パレット判定（重量マスタの重量で計算）=====
+// ===== 板パレット判定 =====
 function judgePallet(){
   const unknown=[],by={};let total=0;
   lines.forEach(l=>{const cs=caseSizeOf(l.row),w=cs?weightOf[cs]:undefined;
@@ -237,6 +287,7 @@ function judgePallet(){
 }
 function judgeHtml(){
   const j=judge;if(!j)return"";
+  if(!mastersLoaded&&loading)return `<section class="card box judge"><h3><span class="icon">🪵</span>板パレット判定</h3><div class="jsub">重量データを読み込み中です…</div></section>`;
   const cls=j.result==="板パレット"?"pal":"bara";
   return `<section class="card box judge ${cls}">
     <h3><span class="icon">🪵</span>板パレット判定</h3>
@@ -247,7 +298,7 @@ function judgeHtml(){
     ${j.unknown.length?`<p class="error">重量が分からない行があります：${esc(j.unknown.join("、"))}<br>判定が正しくない可能性があります。責任者に確認してください。</p>`:""}
   </section>`;
 }
-// ===== 送り状の計算（個数・重量・荷札枚数・容積）=====
+// ===== 送り状の計算 =====
 const kg=w=>Math.ceil(Math.round(w*1000)/1000);
 const up=x=>Math.ceil(Math.round(x*1000)/1000);
 const sai=v=>Math.round(v*10)/10;
@@ -263,7 +314,6 @@ function calcPack(type,ls){
   else{ln.forEach((l,i)=>{l.count=i===0?1:0;l.tags=i===0?p.tag:0;
     l.weight=p.method==="固定"?(i===0?p.val:0):l.caseW*p.val})}
   const weight=ln.reduce((a,l)=>a+l.weight,0);
-  // 板パレット：容積＝パレット重量（切り上げ）×1.7（切り上げ）÷8（切り上げ）
   if(type==="板パレット"){const v=up(up(kg(weight)*PALLET_VOL_RATE)/PALLET_VOL_DIV);
     ln.forEach((l,i)=>l.vol=i===0?v:0);volUnknown.length=0}
   return{lines:ln,count:type===BARA?cases:1,weight,tags:ln.reduce((a,l)=>a+l.tags,0),
@@ -286,7 +336,14 @@ function cases(s){return String(s||"").split(/[、,\n]/).map(x=>x.trim()).filter
   const m=x.match(/^(.+?)\s*[×xX＊*]\s*(\d+)\s*枚?$/);return m?{type:m[1].trim(),count:m[2]+"枚"}:{type:x,count:""}})}
 function show(input){
   const n=String(input||"").replace(/\D/g,"");
-  if(!loaded){$("result").innerHTML='<p class="error">データ読み込み中です。少し待ってから再度お試しください。</p>';return}
+  if(!n)return;
+  // 読み込み中に読み取った場合は、番号を覚えておき、読み込みが終わったら自動で開く
+  if(!loaded){
+    waitingNo=n;
+    $("result").innerHTML=`<section class="card"><p class="busy" style="font-size:18px">⏳ データを読み込み中です。終わったら指示書「${esc(n)}」を自動で開きます。</p><p class="case-none">しばらく変わらない場合は、上の「↻ 読み込み直す」を押してください。</p></section>`;
+    if(!loading)loadAll();
+    return;
+  }
   order=orders.find(r=>String(r["出荷指示番号"]||"").replace(/\D/g,"")===n);
   if(!order){$("result").innerHTML=`<p class="error">指示書番号「${esc(n)}」が見つかりません。番号を確認し、分からない場合は責任者に確認してください。</p><small>（指示書 ${orders.length}件／手順 ${steps.length}件 読み込み済み）</small>`;return}
   order._no=n;order._juchu=juchuOf[n]||order["受注番号"]||"";values=tokens(order["梱包方法"]);
@@ -318,7 +375,7 @@ function showWorker(){
   if(worker)return;
   $("result").innerHTML=`<section class="card"><h2 class="pick-title">👷 担当者を選んでください</h2>
     ${members.length?`<div class="tabs big">${members.map(m=>`<button class="tab" data-m="${esc(m)}">${esc(m)}</button>`).join("")}</div>`
-      :`<p class="error">担当者名簿を読み込めませんでした。</p>`}</section>`;
+      :`<p class="busy">担当者名簿を読み込んでいます…（表示されない場合は上の「↻ 読み込み直す」を押してください）</p>`}</section>`;
   $("result").querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{worker=b.dataset.m;localStorage.setItem("worker",worker);$("result").innerHTML="";showWorker()});
 }
 function changeWorker(){if(work){alert("作業中は担当者を変更できません。");return}
@@ -382,7 +439,7 @@ function prepPage(){
   ${judgeHtml()}
   <section class="card box shipbox">
     <h3><span class="icon">🚚</span>出荷形態を選択</h3>
-    <div class="tabs big">${SHIP_TYPES.map(s=>`<button class="tab ${shipType===s?"on":""}" data-ship="${esc(s)}" ${work?"disabled":""}>${esc(s)}${judge&&judge.result===s?`<span class="rec">判定：おすすめ</span>`:""}</button>`).join("")}</div>
+    <div class="tabs big">${SHIP_TYPES.map(s=>`<button class="tab ${shipType===s?"on":""}" data-ship="${esc(s)}" ${work?"disabled":""}>${esc(s)}${judge&&(mastersLoaded||!loading)&&judge.result===s?`<span class="rec">判定：おすすめ</span>`:""}</button>`).join("")}</div>
   </section>
   <div class="grid">
     <section class="card box casebox">
@@ -435,7 +492,6 @@ function regUsed(row){
   return [...m.values()].reduce((a,b)=>a+b,0);
 }
 function palRest(row){const l=lines.find(x=>String(x.row)===String(row));return Math.max((+l?.qty||0)-regUsed(row),0)}
-// まだだれも梱包していない台数（指示数から 完了＋作業中 を差し引く）
 function unpacked(row){
   const l=lines.find(x=>String(x.row)===String(row));
   let acc;
@@ -507,7 +563,6 @@ async function registerPack(type,ls){
   const p={no:isBara?null:no,type,reg,lines:ls,calc};
   pallets.push(p);return p;
 }
-// 未梱包の商品をパレット（バラ）に登録したときは、その分も自分の梱包完了として記録する
 async function addUnpacked(ls){
   const add=ls.map(l=>({row:l.row,qty:Math.min(+l.qty,unpacked(l.row))})).filter(l=>l.qty>0);
   if(!add.length)return[];
@@ -624,14 +679,20 @@ $("lookup").onclick=()=>show($("number").value);
 $("number").onkeydown=e=>{if(e.key==="Enter")show(e.target.value)};
 $("wchange").onclick=changeWorker;
 $("zoom").onclick=()=>$("zoom").style.display="none";
+// 「読み込み直す」：作業中でなければデータを最初から読み直す
+$("reloadData").onclick=()=>{
+  if(work){alert("作業中は読み込み直せません。梱包完了の後に押してください。");return}
+  loaded=false;loading=false;loadAll();
+};
 // ===== バーコード読み取り =====
 const BARCODE_LEN=10,NEED_SAME=2;
 let lastCode="",sameCnt=0;
 const scanMsg=t=>$("scanmsg").textContent=t;
 function fmts(){const F=Html5QrcodeSupportedFormats;return[F.CODE_128,F.CODE_39,F.CODE_93,F.ITF,F.CODABAR]}
+// 読み込み前でも番号を受け付ける（10桁前後の数字）。読み込み後は指示書データと照合
 function validCode(t){const d=String(t||"").replace(/\D/g,"");if(!d)return null;
   const nos=orders.map(r=>String(r["出荷指示番号"]||"").replace(/\D/g,"")).filter(Boolean);
-  if(!nos.length)return d.length>=BARCODE_LEN?d:null;
+  if(!nos.length)return d.length>=BARCODE_LEN?d.slice(0,BARCODE_LEN):null;
   if(nos.includes(d))return d;
   const hit=nos.filter(n=>n.length>=6&&d.includes(n)).sort((a,b)=>b.length-a.length)[0];
   return hit||null}
@@ -669,7 +730,10 @@ $("photoFile").onchange=async e=>{
   catch(err){scanMsg("バーコードが見つかりませんでした。バーコードを大きく、まっすぐ撮影してください。")}
   finally{tmp.clear?.()}
 };
-init();
+// 画面に戻ってきたとき（iPadのスリープ明けなど）、読み込みに失敗していたら自動で読み直す
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!loaded&&!loading)loadAll()});
+showWorker();
+loadAll();
 </script>
 </body>
 </html>
