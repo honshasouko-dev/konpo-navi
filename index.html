@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>梱包ナビ</title>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script defer src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
 :root{--navy:#20447e;--blue:#1c5fc4;--green:#26964b;--yellow:#fff1bc;--red:#c62828;--bg:#f2f5fa;--orange:#d07a00}
 *{box-sizing:border-box}
@@ -116,6 +116,7 @@ button{cursor:pointer;border:0;border-radius:10px;font-weight:bold;font-family:i
 .okuri small{display:block;color:#52647c;font-size:14px}
 .okuri b{font-size:30px;color:var(--navy)}
 .finpal{display:inline-block;text-align:left;font-size:17px;line-height:1.7}
+.saving{color:var(--orange);font-size:15px;font-weight:bold}
 .nav{display:flex;gap:14px;position:sticky;bottom:0;background:var(--bg);padding:14px 0}
 .nav button{flex:1;padding:18px;font-size:19px;color:#fff;background:var(--green)}
 .nav button.back{background:#5a6d86}
@@ -161,16 +162,18 @@ const MEMBERS_CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vS-x0hZp_
 const LINES_CSV_URL  ="https://docs.google.com/spreadsheets/d/e/2PACX-1vS-x0hZp_eDL4O40nNsJxQac-69H3PUDNxphv-xR5bT1uG4TaGIg6Db_tXqRSNaA-5zSgeqDq3oXUDW/pub?gid=888252519&single=true&output=csv"; // 行番タブ
 // ----- ケースサイズ（梱包ナビ用タブ：A 出荷指示番号／B 製番／C 受注行番号／D ケースサイズ）-----
 const CASEDATA_CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vR_vARW-54o9uI7wFqKK5n03aAd4Aq20FycHoEb6JPlNPuJTRkH94YiDYw4L7hTiu5MsEyyAxoLkoLA/pub?gid=672282482&single=true&output=csv";
-const WEIGHT_CSV_URL  ="https://docs.google.com/spreadsheets/d/e/2PACX-1vTvqdO769mk-Z5fAJFCfP4CEBpf0V_dGcUywOTDsVIAhLklVNu4sp0GJ-94uGCReU7P-Z7YyjgKgkZR/pub?gid=763919515&single=true&output=csv"; // 重量マスタ（アプリ用マスタ：A ケースサイズ／B 重量(kg)／C 容積(才)）
-const PACK_CSV_URL    ="https://docs.google.com/spreadsheets/d/e/2PACX-1vTvqdO769mk-Z5fAJFCfP4CEBpf0V_dGcUywOTDsVIAhLklVNu4sp0GJ-94uGCReU7P-Z7YyjgKgkZR/pub?gid=346349983&single=true&output=csv"; // 荷姿マスタ（アプリ用マスタ）
+const WEIGHT_CSV_URL  ="https://docs.google.com/spreadsheets/d/e/2PACX-1vTvQU9oZIOI1QlYy26KMcbOpJw0UFMHxZ7V24-jBICv7EF9HRxs70z_DLQvYxglO5LqMB27fe4AIZQl/pub?gid=1286411649&single=true&output=csv"; // 重量マスタ（A ケースサイズ／B 重量(kg)／C 容積(才)）
+const PACK_CSV_URL    ="https://docs.google.com/spreadsheets/d/e/2PACX-1vTvQU9oZIOI1QlYy26KMcbOpJw0UFMHxZ7V24-jBICv7EF9HRxs70z_DLQvYxglO5LqMB27fe4AIZQl/pub?gid=1853461614&single=true&output=csv"; // 荷姿マスタ
 // ===== 作業記録用 Apps Script のウェブアプリ URL =====
 const GAS_URL="https://script.google.com/macros/s/AKfycbzY7nZM37Rv0ZC1eQMjneANP7wcMv0h7-T8wGKfJzYZjPQIc-_Ou3JmSg0p8xiykoY9/exec";
 
 // ===== 読み込みの設定 =====
-const FETCH_TIMEOUT_MS=25000;   // 指示書・手順・行番を待つ最大時間
-const MASTER_TIMEOUT_MS=90000;  // ケースサイズ・重量・荷姿を待つ最大時間
+const FETCH_TIMEOUT_MS=25000;
+const MASTER_TIMEOUT_MS=90000;
 const RETRY_MAX=3;
 const MASTER_CACHE_KEY="konpoMasterCache";
+const DATA_CACHE_KEY="konpoDataCache";   // 指示書・手順・行番の保存（次に開いたときすぐ使う）
+const OUTBOX_KEY="konpoOutbox";          // 送れなかった梱包完了の記録（あとで自動で送る）
 
 // ===== 板パレットの基準 =====
 const PALLET_KG=120;
@@ -187,7 +190,7 @@ let shipType="",pallets=[],palSel={},palBusy=false;
 const needsPallet=()=>shipType==="板パレット"||shipType==="網カゴ";
 const palUnit=()=>shipType==="網カゴ"?"網カゴ":"パレット";
 let caseOf={},juchuOf={},weightOf={},volOf={},packOf={};
-let orders=[],steps=[],loaded=false,scanner=null;
+let orders=[],steps=[],loaded=false,fresh=false,scanner=null;
 let mastersLoaded=false,loading=false,waitingNo=null;
 let masterQuiet=false,masterFromCache=false,lastMasterOk=false,masterCacheAt=0,loadErrors=[];
 let order=null,values=[],pages=[],idx=0,done=new Set(),judge=null;
@@ -216,11 +219,12 @@ async function loadText(url,ms){
 async function withRetry(fn,name,max){
   max=max||RETRY_MAX;let err;
   for(let i=1;i<=max;i++){
-    try{return await fn()}catch(e){err=e;if(!masterQuiet)setLoad("ing",`${name}の読み込みをやり直しています…（${i}/${max}）`);await new Promise(r=>setTimeout(r,1500*i))}}
+    try{return await fn()}catch(e){err=e;if(!masterQuiet&&!loaded)setLoad("ing",`${name}の読み込みをやり直しています…（${i}/${max}）`);await new Promise(r=>setTimeout(r,1500*i))}}
   throw Error(`${name}：${err&&err.name==="AbortError"?"時間切れ":(err&&err.message)||"失敗"}`);
 }
 async function load(url,name){return parseCSV(await withRetry(()=>loadText(url),name))}
-async function loadMembers(){try{members=parseCSV(await withRetry(()=>loadText(MEMBERS_CSV_URL),"担当者名簿")).map(r=>r["氏名"]).filter(Boolean)}catch(e){members=[]}}
+async function loadMembers(){try{members=parseCSV(await withRetry(()=>loadText(MEMBERS_CSV_URL),"担当者名簿")).map(r=>r["氏名"]).filter(Boolean);
+  try{localStorage.setItem("konpoMembers",JSON.stringify(members))}catch(e){}}catch(e){if(!members.length)members=[]}}
 const normRow=v=>{const s=String(v||"").trim();return /^\d{1,2}$/.test(s)?s.padStart(3,"0"):s};
 const normCase=s=>String(s||"").trim().toUpperCase().replace(/[－ー―‐]/g,"-").replace(/\s/g,"");
 const colIdx=(h,names,def)=>{for(const n of names){const i=h.indexOf(n);if(i>=0)return i}return def};
@@ -228,13 +232,12 @@ const num=s=>{const n=parseFloat(String(s||"").replace(/[^\d.]/g,""));return isN
 async function loadLines(){
   const rows=csvRows(await withRetry(()=>loadText(LINES_CSV_URL),"行番データ")),h=(rows.shift()||[]).map(x=>x.trim());
   const cNo=colIdx(h,["出荷指示番号"],0),cRow=colIdx(h,["行番"],1),cQty=colIdx(h,["台数","受注数"],2);
-  lineRows=rows.map(r=>({no:String(r[cNo]||"").replace(/\D/g,""),qty:String(r[cQty]||"").replace(/[^\d.]/g,""),row:normRow(r[cRow])}))
+  return rows.map(r=>({no:String(r[cNo]||"").replace(/\D/g,""),qty:String(r[cQty]||"").replace(/[^\d.]/g,""),row:normRow(r[cRow])}))
     .filter(r=>r.no&&r.row);
 }
 async function loadMasters(){
   const errs=[];
   await Promise.all([
-    // ケースサイズ：製番「2602-009679 -001」から受注番号「2602-009679」を取り出す
     (async()=>{try{const rows=csvRows(await withRetry(()=>loadText(CASEDATA_CSV_URL,MASTER_TIMEOUT_MS),"ケースサイズ",2)),h=(rows.shift()||[]).map(x=>x.trim());
       const cNo=colIdx(h,["出荷指示番号"],0),cJ=colIdx(h,["受注番号","製番"],1),cRow=colIdx(h,["受注行番号"],2),cCase=colIdx(h,["ケースサイズ"],3);
       const co={},jo={};
@@ -256,30 +259,41 @@ async function loadMasters(){
   else if(restoreMasterCache()){mastersLoaded=true;masterFromCache=true;loadErrors.push(...errs.map(e=>e+"（前回のデータで代用）"))}
   else loadErrors.push(...errs);
 }
-// 前回読み込めたマスタをiPadに保存しておき、時間切れのときはそれを使う
 function saveMasterCache(){try{localStorage.setItem(MASTER_CACHE_KEY,JSON.stringify({at:Date.now(),caseOf,juchuOf,weightOf,volOf,packOf}))}catch(e){}}
 function restoreMasterCache(){try{const c=JSON.parse(localStorage.getItem(MASTER_CACHE_KEY)||"null");if(!c)return false;
   caseOf={...c.caseOf,...caseOf};juchuOf={...c.juchuOf,...juchuOf};
   if(!Object.keys(weightOf).length)weightOf=c.weightOf||{};if(!Object.keys(volOf).length)volOf=c.volOf||{};if(!Object.keys(packOf).length)packOf=c.packOf||{};
   masterCacheAt=c.at;return true}catch(e){return false}}
-(function(){try{const c=JSON.parse(localStorage.getItem(MASTER_CACHE_KEY)||"null");if(c){caseOf=c.caseOf||{};juchuOf=c.juchuOf||{};weightOf=c.weightOf||{};volOf=c.volOf||{};packOf=c.packOf||{};masterCacheAt=c.at;mastersLoaded=true;masterFromCache=true}}catch(e){}})();
+// ===== 起動直後：前回保存したデータですぐ使えるようにする（新しいデータは裏で読み込む）=====
+(function(){
+  try{const c=JSON.parse(localStorage.getItem(MASTER_CACHE_KEY)||"null");if(c){caseOf=c.caseOf||{};juchuOf=c.juchuOf||{};weightOf=c.weightOf||{};volOf=c.volOf||{};packOf=c.packOf||{};masterCacheAt=c.at;mastersLoaded=true;masterFromCache=true}}catch(e){}
+  try{const d=JSON.parse(localStorage.getItem(DATA_CACHE_KEY)||"null");if(d&&d.orders&&d.steps){orders=d.orders;steps=d.steps;lineRows=d.lineRows||[];loaded=true}}catch(e){}
+  try{members=JSON.parse(localStorage.getItem("konpoMembers")||"[]")}catch(e){}
+})();
+function saveDataCache(){
+  try{localStorage.setItem(DATA_CACHE_KEY,JSON.stringify({at:Date.now(),orders,steps,lineRows}))}
+  catch(e){try{localStorage.removeItem(DATA_CACHE_KEY)}catch(_){}}   // 容量オーバーのときは保存しない
+}
 function setLoad(cls,msg){const b=$("loadbar");b.className=cls;$("loadmsg").textContent=msg;b.style.display=""}
 async function loadAll(){
-  if(loading)return;loading=true;loadErrors=[];
-  setLoad("ing","データを読み込んでいます…");
-  if(!members.length)loadMembers().then(()=>{if(!worker)showWorker()});
+  if(loading)return;loading=true;fresh=false;loadErrors=[];
+  setLoad("ing",loaded?"最新のデータを確認しています…（このまま使えます）":"データを読み込んでいます…");
+  loadMembers().then(()=>{if(!worker)showWorker()});
   masterQuiet=true;const masterP=loadMasters();
   try{
-    const [o,s]=await Promise.all([load(ORDERS_CSV_URL,"指示書データ"),load(STEPS_CSV_URL,"梱包手順"),loadLines()]);
-    orders=o;steps=s;loaded=true;
+    const [o,s,l]=await Promise.all([load(ORDERS_CSV_URL,"指示書データ"),load(STEPS_CSV_URL,"梱包手順"),loadLines()]);
+    orders=o;steps=s;lineRows=l;loaded=true;fresh=true;saveDataCache();
   }catch(e){
     loading=false;
-    setLoad("ng",`読み込めませんでした（${e.message}）。通信を確認して「読み込み直す」を押してください。`);
-    if(waitingNo)$("result").innerHTML=`<p class="error">データを読み込めなかったため、指示書を表示できません。<br>「↻ 読み込み直す」を押してください。</p>`;
+    if(loaded){setLoad("ng",`最新のデータを読み込めませんでした（${e.message}）。前回のデータで表示しています。`);}
+    else setLoad("ng",`読み込めませんでした（${e.message}）。通信を確認して「読み込み直す」を押してください。`);
+    if(waitingNo){const n=waitingNo;waitingNo=null;
+      $("result").innerHTML=`<p class="error">指示書「${esc(n)}」が見つかりません（データを読み込めませんでした）。<br>「↻ 読み込み直す」を押してください。</p>`}
     return;
   }
-  setLoad("ing",`指示書 ${orders.length}件・手順 ${steps.length}件 を読み込みました。重量データを読み込んでいます…`);
   if(waitingNo){const n=waitingNo;waitingNo=null;show(n)}
+  else if(order&&idx===-1&&!work){lines=linesOf(order._no);judge=judgePallet();render(true)}
+  setLoad("ing",`指示書 ${orders.length}件 を読み込みました。重量データを確認しています…`);
   await masterP;loading=false;masterQuiet=false;
   if(order&&idx===-1&&!work){judge=judgePallet();order._juchu=juchuOf[order._no]||order._juchu;render(true)}
   const fmt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")}`};
@@ -349,13 +363,13 @@ function cases(s){return String(s||"").split(/[、,\n]/).map(x=>x.trim()).filter
 function show(input){
   const n=String(input||"").replace(/\D/g,"");
   if(!n)return;
-  if(!loaded){
-    waitingNo=n;
-    $("result").innerHTML=`<section class="card"><p class="busy" style="font-size:18px">⏳ データを読み込み中です。終わったら指示書「${esc(n)}」を自動で開きます。</p><p class="case-none">しばらく変わらない場合は、上の「↻ 読み込み直す」を押してください。</p></section>`;
-    if(!loading)loadAll();
-    return;
-  }
+  const waitMsg=()=>{waitingNo=n;
+    $("result").innerHTML=`<section class="card"><p class="busy" style="font-size:18px">⏳ 最新のデータを確認しています。見つかりしだい指示書「${esc(n)}」を自動で開きます。</p><p class="case-none">しばらく変わらない場合は、上の「↻ 読み込み直す」を押してください。</p></section>`;
+    if(!loading)loadAll()};
+  if(!loaded)return waitMsg();
   order=orders.find(r=>String(r["出荷指示番号"]||"").replace(/\D/g,"")===n);
+  // 保存データにない新しい指示書は、最新データの読み込みを待って開く
+  if(!order&&!fresh)return waitMsg();
   if(!order){$("result").innerHTML=`<p class="error">指示書番号「${esc(n)}」が見つかりません。番号を確認し、分からない場合は責任者に確認してください。</p><small>（指示書 ${orders.length}件／手順 ${steps.length}件 読み込み済み）</small>`;return}
   order._no=n;order._juchu=juchuOf[n]||order["受注番号"]||"";values=tokens(order["梱包方法"]);
   const g={};steps.forEach(r=>(g[r["手順番号"]]??=[]).push(r));
@@ -424,7 +438,8 @@ function bindLines(){
 }
 function redrawLines(){const el=$("lines");if(!el)return;el.innerHTML=linesHtml();bindLines();
   const st=shared&&!shared.error?shared:null,tot=Object.values(sel).reduce((a,b)=>a+b,0);
-  $("selsum").innerHTML=`選択中：<b>${Object.keys(sel).length}</b>行　合計 <b>${tot}</b>台`+(st?`　／　指示書の状態：<b class="${st.state==="梱包完了"?"ok":"busy"}">${esc(st.state)}</b>`:"");
+  $("selsum").innerHTML=`選択中：<b>${Object.keys(sel).length}</b>行　合計 <b>${tot}</b>台`
+    +(st?`　／　指示書の状態：<b class="${st.state==="梱包完了"?"ok":"busy"}">${esc(st.state)}</b>`:(shared===null&&GAS_URL?`　<span class="case-none">（ほかの人の作業状況を確認中…）</span>`:""));
   updateNext()}
 let checked=new Set(),work=null,shared=null,lines=[],sel={};
 const noteItems=s=>String(s||"").split(/\n|・/).map(x=>x.trim()).filter(Boolean);
@@ -435,9 +450,14 @@ function checkList(items,key){
 function allChecked(){return [...$("result").querySelectorAll(".chk input")].every(b=>b.checked)}
 async function gasGet(no){const r=await fetch(`${GAS_URL}?no=${encodeURIComponent(no)}&_=${Date.now()}`);return r.json()}
 async function gasPost(body){const r=await fetch(GAS_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});return r.json()}
+// 作業IDが届くのを待つ（作業開始の記録は裏で送っているため）
+async function widOf(w){if(!w)return null;if(w.idP){try{await w.idP}catch(e){}}return w.id}
 async function refreshShared(){
   if(!GAS_URL||!order)return;
-  try{shared=await gasGet(order._no)}catch(e){shared={error:true}}
+  const no=order._no;
+  let s;try{s=await gasGet(no)}catch(e){s={error:true}}
+  if(!order||order._no!==no)return;   // 別の指示書に切り替わっていたら反映しない
+  shared=s;
   if(idx===-1)redrawLines();
   else if(idx===pages.length&&!palBusy)render(true);
 }
@@ -558,9 +578,9 @@ function palletPage(){
 }
 async function registerPack(type,ls){
   const calc=calcPack(type,ls),reg=regId(),isBara=type===BARA;
-  let no=null;
-  if(GAS_URL&&work.id){
-    try{const r=await gasPost({action:"pallet",id:work.id,reg,no:order._no,juchu:order._juchu,worker,type,
+  let no=null;const id=await widOf(work);
+  if(GAS_URL&&id){
+    try{const r=await gasPost({action:"pallet",id,reg,no:order._no,juchu:order._juchu,worker,type,
         lines:calc.lines.map(l=>({row:l.row,qty:l.qty,caseSize:l.caseSize,count:l.count,weight:l.weight,tags:l.tags}))});
       if(r.ok)no=isBara?0:+r.pallet}catch(e){}
     if(no==null)alert("スプレッドシートに記録できませんでした。（責任者に連絡してください）");
@@ -577,7 +597,8 @@ async function addUnpacked(ls){
   add.forEach(a=>{const w=work.lines.find(x=>String(x.row)===String(a.row));if(w)w.qty+=a.qty;else work.lines.push({row:a.row,qty:a.qty})});
   work.qty+=add.reduce((s,a)=>s+a.qty,0);
   if(shared&&!shared.error)add.forEach(a=>shared.works.push({row:a.row,qty:a.qty,worker,state:"作業中"}));
-  if(GAS_URL&&work.id){try{await gasPost({action:"addLines",id:work.id,no:order._no,reg,lines:add,worker,type:shipType})}catch(e){alert("梱包実績の追加を記録できませんでした。責任者に連絡してください。")}}
+  const id=await widOf(work);
+  if(GAS_URL&&id){try{await gasPost({action:"addLines",id,no:order._no,reg,lines:add,worker,type:shipType})}catch(e){alert("梱包実績の追加を記録できませんでした。責任者に連絡してください。")}}
   return add.map(a=>({...a,reg}));
 }
 async function registerSel(type){
@@ -597,11 +618,12 @@ async function undoPallet(){
   palBusy=true;
   pallets.pop();if(p.no&&+localStorage.getItem(palKey())===p.no)localStorage.setItem(palKey(),p.no-1);
   if(shared?.palRegs)shared.palRegs=shared.palRegs.filter(r=>r.reg!==p.reg);
-  if(GAS_URL&&work.id){try{await gasPost({action:"palletCancel",id:work.id,reg:p.reg,no:order._no})}catch(e){alert("スプレッドシートの取消ができませんでした。責任者に連絡してください。")}}
+  const id=await widOf(work);
+  if(GAS_URL&&id){try{await gasPost({action:"palletCancel",id,reg:p.reg,no:order._no})}catch(e){alert("スプレッドシートの取消ができませんでした。責任者に連絡してください。")}}
   if(p.added?.length){
     p.added.forEach(a=>{const w=work.lines.find(x=>String(x.row)===String(a.row));if(w)w.qty-=a.qty});
     work.lines=work.lines.filter(x=>x.qty>0);work.qty-=p.added.reduce((s,a)=>s+a.qty,0);
-    if(GAS_URL&&work.id){try{await gasPost({action:"removeLines",id:work.id,no:order._no,reg:p.added[0].reg})}catch(e){}}
+    if(GAS_URL&&id){try{await gasPost({action:"removeLines",id,no:order._no,reg:p.added[0].reg})}catch(e){}}
   }
   if(GAS_URL){try{shared=await gasGet(order._no)}catch(e){}}
   palBusy=false;render(true);
@@ -615,38 +637,73 @@ function updateNext(){
   else if(!allChecked())msg="注意事項をすべてチェックすると次へ進めます。";
   nx.disabled=!!msg||palBusy;$("need").textContent=msg;
 }
-async function startWork(){
+// 作業開始：記録は裏で送り、画面はすぐ手順1へ進める
+function startWork(){
   const ls=Object.entries(sel).filter(([,q])=>q>0).map(([row,qty])=>({row,qty}));
   const qty=ls.reduce((a,l)=>a+l.qty,0);
-  work={worker,lines:ls,qty,start:Date.now(),id:null};
+  const w={worker,lines:ls,qty,start:Date.now(),id:null};
+  work=w;
   if(GAS_URL){
-    try{const r=await gasPost({action:"start",no:order._no,total:order["受注数"]||"",lines:ls,worker,type:shipType});work.id=r.id}
-    catch(e){alert("作業開始を記録できませんでした。通信状態を確認してください。（作業はこのまま続けられます）")}
+    w.idP=gasPost({action:"start",no:order._no,total:order["受注数"]||"",lines:ls,worker,type:shipType})
+      .then(r=>{w.id=r.id;return r.id})
+      .catch(()=>{alert("作業開始を記録できませんでした。通信状態を確認してください。（作業はこのまま続けられます）")});
   }
-  return true;
 }
-async function finishWork(){
-  const out=$("result");
-  out.innerHTML=`<section class="card finish"><h2>記録中…</h2></section>`;
-  if(shipType===BARA&&!pallets.length)await registerPack(BARA,work.lines);
-  let min=Math.round((Date.now()-work.start)/6000)/10,qty=work.qty||1,st=null,ok=null,saved=false;
-  if(GAS_URL&&work.id){
-    try{const r=await gasPost({action:"finish",id:work.id,type:shipType,no:order._no,juchu:order._juchu});if(r.ok){min=r.minutes;st=r.status;ok=r.okuri;saved=true}}catch(e){}
+// ===== 送れなかった記録の保管と再送 =====
+const outbox={
+  get(){try{return JSON.parse(localStorage.getItem(OUTBOX_KEY)||"[]")}catch(e){return[]}},
+  set(a){try{localStorage.setItem(OUTBOX_KEY,JSON.stringify(a))}catch(e){}},
+  add(b){const a=this.get().filter(x=>x.key!==b.key);a.push(b);this.set(a)},
+  remove(k){this.set(this.get().filter(x=>x.key!==k))}
+};
+let sendingOutbox=false;
+async function sendOutbox(){
+  if(sendingOutbox||!GAS_URL)return;sendingOutbox=true;
+  for(const b of outbox.get()){try{const r=await gasPost(b);if(r&&r.ok)outbox.remove(b.key)}catch(e){break}}
+  sendingOutbox=false;
+}
+// 梱包完了：結果はすぐ表示し、記録は裏で送る
+function finishWork(){
+  const w=work,no=order._no,juchu=order._juchu,type=shipType,key="f"+Date.now().toString(36);
+  let baraBody=null;
+  if(type===BARA&&!pallets.length){
+    const calc=calcPack(BARA,w.lines),reg=regId();
+    pallets.push({no:null,type:BARA,reg,lines:w.lines,calc});
+    baraBody={reg,worker,lines:calc.lines.map(l=>({row:l.row,qty:l.qty,caseSize:l.caseSize,count:l.count,weight:l.weight,tags:l.tags}))};
   }
-  const per=Math.round(min/qty*10)/10,t=okuriTotal(pallets),unk=pallets.flatMap(p=>p.calc.unknown);
-  const okuri=ok||t;
-  out.innerHTML=`<section class="card finish">
+  const min=Math.round((Date.now()-w.start)/6000)/10,qty=w.qty||1,per=Math.round(min/qty*10)/10;
+  const t=okuriTotal(pallets),unk=pallets.flatMap(p=>p.calc.unknown);
+  $("result").innerHTML=`<section class="card finish">
     <h2>✔ 梱包お疲れさまでした</h2>
-    <p class="res-sub">${work.lines.map(l=>`${esc(lineLabel(l))}×${l.qty}台`).join("、")}　／　出荷形態：<b>${esc(shipType)}</b></p>
+    <p class="res-sub">${w.lines.map(l=>`${esc(lineLabel(l))}×${l.qty}台`).join("、")}　／　出荷形態：<b>${esc(type)}</b></p>
     ${pallets.some(p=>p.no)||pallets.length>1?`<p class="finpal">${pallets.map(p=>`<b>${p.type===BARA?"バラ":esc(p.type==="網カゴ"?"網カゴ":"パレット")+" No."+p.no}</b>：${p.lines.map(l=>`${esc(lineLabel(l))}×${esc(l.qty)}台`).join("、")}（容積 ${sai(p.calc.vol)}才）`).join("<br>")}</p>`:""}
-    <h3>🏷️ 送り状${ok?"（指示書全体の合計）":"（この作業分）"}　受注番号 ${esc(order._juchu||"不明")}</h3>
-    <div class="okuri"><div><small>個数</small><b>${esc(okuri.count)}</b> 個</div><div><small>重量</small><b>${esc(okuri.weight)}</b> kg</div><div><small>荷札枚数</small><b>${esc(okuri.tags)}</b> 枚</div><div><small>容積（この作業分）</small><b>${esc(t.vol)}</b> 才</div></div>
+    <h3 id="ok-h-${key}">🏷️ 送り状（この作業分）　受注番号 ${esc(juchu||"不明")}</h3>
+    <div class="okuri"><div><small>個数</small><b id="ok-c-${key}">${esc(t.count)}</b> 個</div><div><small>重量</small><b id="ok-w-${key}">${esc(t.weight)}</b> kg</div><div><small>荷札枚数</small><b id="ok-t-${key}">${esc(t.tags)}</b> 枚</div><div><small>容積（この作業分）</small><b>${esc(t.vol)}</b> 才</div></div>
     ${unk.length?`<p class="error">⚠ 重量マスタにないケースがあります：${esc(unk.join("、"))}<br>重量が少なく計算されています。責任者に連絡してください。</p>`:""}
-    ${st?`<p>指示書の状態：<b class="${st.state==="梱包完了"?"ok":"busy"}">${esc(st.state)}</b>（完了 ${esc(st.done)} / ${esc(st.total)}台）</p>`:""}
+    <p id="st-${key}"></p>
     <p class="res-sub">合計 ${esc(qty)}台　／　作業時間 ${esc(min)}分　／　1台あたり <b>${esc(per)}</b> 分</p>
-    <p style="color:#52647c;font-size:14px">${saved?"※作業記録を保存しました。":"※作業記録は保存されていません。"}</p>
+    <p class="saving" id="sv-${key}">${GAS_URL?"⏳ 作業記録を保存しています…（次の指示書に進んでも大丈夫です）":"※作業記録は保存されていません。"}</p>
     <button id="restart">次の指示書を読み取る</button></section>`;
   $("restart").onclick=reset;work=null;
+  if(!GAS_URL)return;
+  (async()=>{
+    const set=(id,html)=>{const e=document.getElementById(id);if(e)e.innerHTML=html};
+    const id=await widOf(w);
+    if(!id){set("sv-"+key,`<span class="error">作業開始の記録がないため、保存できませんでした。責任者に連絡してください。</span>`);return}
+    const body={action:"finish",key,id,type,no,juchu,bara:baraBody};
+    outbox.add(body);
+    try{
+      const r=await gasPost(body);
+      if(!r||!r.ok)throw Error(r&&r.msg||"保存失敗");
+      outbox.remove(key);
+      set("sv-"+key,`<span class="ok">✔ 作業記録を保存しました。</span>`);
+      if(r.okuri){set("ok-h-"+key,`🏷️ 送り状（指示書全体の合計）　受注番号 ${esc(juchu||"不明")}`);
+        set("ok-c-"+key,esc(r.okuri.count));set("ok-w-"+key,esc(r.okuri.weight));set("ok-t-"+key,esc(r.okuri.tags))}
+      if(r.status)set("st-"+key,`指示書の状態：<b class="${r.status.state==="梱包完了"?"ok":"busy"}">${esc(r.status.state)}</b>（完了 ${esc(r.status.done)} / ${esc(r.status.total)}台）`);
+    }catch(e){
+      set("sv-"+key,`<span class="busy">⚠ 通信できなかったため、記録はこのiPadに保管しました。通信が戻ると自動で送ります。</span>`);
+    }
+  })();
 }
 function render(keepScroll){
   const out=$("result");
@@ -673,9 +730,9 @@ function render(keepScroll){
   if(idx===-1)redrawLines();
   updateNext();
   $("prev").onclick=()=>{if(palBusy)return;if(idx===-1){if(work&&!confirm("作業を中止して番号入力に戻りますか？"))return;reset()}else{idx--;render()}};
-  $("next").onclick=async()=>{
+  $("next").onclick=()=>{
     if($("next").disabled)return;
-    if(idx===-1&&!work){$("next").disabled=true;await startWork()}
+    if(idx===-1&&!work)startWork();
     done.add(idx);
     if(idx<pages.length-1){idx++;render()}
     else if(idx===pages.length-1&&needsPallet()){idx=pages.length;palSel={};render();refreshShared()}
@@ -688,7 +745,7 @@ $("wchange").onclick=changeWorker;
 $("zoom").onclick=()=>$("zoom").style.display="none";
 $("reloadData").onclick=()=>{
   if(work){alert("作業中は読み込み直せません。梱包完了の後に押してください。");return}
-  loaded=false;loading=false;loadAll();
+  loading=false;loadAll();
 };
 // ===== バーコード読み取り =====
 const BARCODE_LEN=10,NEED_SAME=2;
@@ -700,7 +757,9 @@ function validCode(t){const d=String(t||"").replace(/\D/g,"");if(!d)return null;
   if(!nos.length)return d.length>=BARCODE_LEN?d.slice(0,BARCODE_LEN):null;
   if(nos.includes(d))return d;
   const hit=nos.filter(n=>n.length>=6&&d.includes(n)).sort((a,b)=>b.length-a.length)[0];
-  return hit||null}
+  if(hit)return hit;
+  // 保存データにない新しい番号でも、10桁なら受け付けて最新データで確認する
+  return !fresh&&d.length===BARCODE_LEN?d:null}
 async function stopScan(){if(scanner){await scanner.stop().catch(()=>{});scanner.clear?.();scanner=null}
   $("reader").innerHTML="";$("scan").textContent="▥ 出荷指示書を読み取る";scanMsg("")}
 let accepting=false;
@@ -727,6 +786,7 @@ $("scan").onclick=async()=>{
 $("photoScan").onclick=async()=>{await stopScan();$("photoFile").value="";$("photoFile").click()};
 $("photoFile").onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
+  if(typeof Html5Qrcode==="undefined"){alert("読み取り機能を読み込めません。通信を確認してください。");return}
   scanMsg("写真から読み取り中…");
   const tmp=new Html5Qrcode("reader",{formatsToSupport:fmts(),verbose:false});
   try{const raw=await tmp.scanFile(f,false);const c=validCode(raw);
@@ -735,9 +795,12 @@ $("photoFile").onchange=async e=>{
   catch(err){scanMsg("バーコードが見つかりませんでした。バーコードを大きく、まっすぐ撮影してください。")}
   finally{tmp.clear?.()}
 };
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!loaded&&!loading)loadAll()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){if(!loading&&!work&&!order)loadAll();sendOutbox()}});
+window.addEventListener("online",sendOutbox);
 showWorker();
+if(loaded)setLoad("ing","前回のデータで表示しています。最新のデータを確認中…（このまま使えます）");
 loadAll();
+sendOutbox();
 </script>
 </body>
 </html>
